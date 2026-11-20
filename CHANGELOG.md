@@ -4,6 +4,13 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `docs/uat-fixes-2026-11-20.md`.
+
+### Changed
+- Memperbarui `package.json`.
+
+## [0.30.5] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/health/health-access.ts`.
 - Menambahkan `apps/api/src/health/health.spec.ts`.
 - Menambahkan `apps/api/src/widget/widget-throttle.spec.ts`.
@@ -1810,7 +1817,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...HEAD
+[0.30.5]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...v0.30.5
 [0.30.4]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...v0.30.4
 [0.30.3]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...v0.30.3
 [0.30.2]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...v0.30.2
