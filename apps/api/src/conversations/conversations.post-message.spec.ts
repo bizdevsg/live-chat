@@ -76,3 +76,19 @@ describe("ConversationsService.postMessage input guard (socket path)", () => {
     ).rejects.toThrow("Pesan tidak boleh kosong.");
   });
 });
+
+describe("ConversationsService.postMessage keeps customer text intact (SC-019)", () => {
+  it("stores '5 < 10 dan 10 > 5' verbatim and an escaped contentSanitized copy", async () => {
+    const create = jest.fn().mockImplementation(async ({ data }) => ({ id: "m1", ...data, attachments: [] }));
+    const prisma = {
+      message: { findUnique: jest.fn().mockResolvedValue(null), create },
+      conversation: { update: jest.fn().mockResolvedValue({ firstMessageAt: new Date() }) },
+    };
+    const service = new ConversationsService(prisma as never, { toConversation: jest.fn(), toSite: jest.fn(), toTeam: jest.fn(), toAgent: jest.fn() } as never, { record: jest.fn() } as never, { record: jest.fn() } as never, {} as never, {} as never);
+    (service as unknown as { enrichSenderName: unknown }).enrichSenderName = async (m: unknown) => m;
+    await service.postMessage({ conversationId: "c", senderType: SenderType.VISITOR, content: "5 < 10 dan 10 > 5" }).catch(() => undefined);
+    const data = create.mock.calls[0]?.[0].data;
+    expect(data.content).toBe("5 < 10 dan 10 > 5");
+    expect(data.contentSanitized).toBe("5 &lt; 10 dan 10 &gt; 5");
+  });
+});

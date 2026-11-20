@@ -8,7 +8,7 @@ import { RealtimeEmitterService } from "../realtime/realtime-emitter.service";
 import { AuditLogService } from "../common/audit/audit-log.service";
 import { SecurityEventService } from "../common/security/security-event.service";
 import { NotificationsService } from "../notifications/notifications.service";
-import { sanitizePlainText } from "../common/utils/sanitize";
+import { escapeHtml, sanitizePlainText } from "../common/utils/sanitize";
 import { scanContent } from "../common/utils/content-guard";
 import { ApiException, ForbiddenApiException, NotFoundApiException } from "../common/errors/api.exception";
 import { HttpStatus } from "@nestjs/common";
@@ -494,7 +494,8 @@ export class ConversationsService {
           senderId: input.senderId ?? null,
           messageType: input.messageType ?? MessageType.TEXT,
           content,
-          contentSanitized: content,
+          // Stored text is kept verbatim; the escaped copy is for HTML contexts (SC-019).
+          contentSanitized: isCustomerFacingSender ? escapeHtml(content) : content,
           isInternal: input.isInternal ?? false,
           clientMessageId: input.clientMessageId,
           aiRunId: input.aiRunId,

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@solidchat/database";
 import { SenderType } from "@solidchat/shared";
 import { ClaraWebhookService } from "../clara-webhook/clara-webhook.service";
-import { sanitizePlainText } from "../common/utils/sanitize";
+import { escapeHtml, sanitizePlainText } from "../common/utils/sanitize";
 import type { ExtensionIdentity } from "../auth/extension-token/extension-token.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type {
@@ -147,7 +147,7 @@ export class ExtensionService {
           senderId: message.senderType === "sales" ? identity.sub : null,
           messageType: "TEXT",
           content: sanitizePlainText(message.text),
-          contentSanitized: sanitizePlainText(message.text),
+          contentSanitized: escapeHtml(sanitizePlainText(message.text)),
           isInternal: false,
           createdAt: new Date(message.sentAt),
           updatedAt: new Date(message.sentAt),

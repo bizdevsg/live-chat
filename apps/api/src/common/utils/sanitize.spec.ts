@@ -1,8 +1,15 @@
-import { sanitizePlainText, truncate } from "./sanitize";
+import { escapeHtml, sanitizePlainText, truncate } from "./sanitize";
 
 describe("sanitizePlainText", () => {
-  it("strips HTML tags", () => {
-    expect(sanitizePlainText("<script>alert(1)</script>Halo")).toBe("alert(1)Halo");
+  it("keeps text that merely contains < or > (SC-019)", () => {
+    expect(sanitizePlainText("5 < 10 dan 10 > 5")).toBe("5 < 10 dan 10 > 5");
+    expect(sanitizePlainText("a<b dan c>d")).toBe("a<b dan c>d");
+  });
+
+  it("does not delete markup-looking input; it is stored verbatim and escaped on output", () => {
+    const payload = "<img src=x onerror=alert(1)>";
+    expect(sanitizePlainText(payload)).toBe(payload);
+    expect(escapeHtml(payload)).toBe("&lt;img src=x onerror=alert(1)&gt;");
   });
 
   it("strips non-printable control characters but keeps newlines and tabs", () => {
@@ -16,6 +23,15 @@ describe("sanitizePlainText", () => {
 
   it("leaves ordinary text untouched", () => {
     expect(sanitizePlainText("Bagaimana cara daftar akun?")).toBe("Bagaimana cara daftar akun?");
+  });
+});
+
+describe("escapeHtml", () => {
+  it("escapes the HTML-significant characters", () => {
+    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+  });
+  it("leaves ordinary text alone", () => {
+    expect(escapeHtml("Bagaimana cara daftar?")).toBe("Bagaimana cara daftar?");
   });
 });
 
