@@ -50,8 +50,37 @@ describe("UAT golden Q&A — pipeline (deterministic)", () => {
     expect(result.answer).toBe("jawaban contoh");
     const system = respond.mock.calls[0]?.[1] as string;
     for (const e of testCase.evidence) expect(system).toContain(e.content);
-    expect(system).toContain("ATURAN KOMISI DAN BIAYA");
-    expect(system).toMatch(/sertakan PPN/);
+    for (const rule of testCase.promptRules) expect(system).toContain(rule);
+  });
+});
+
+describe("profit guarantee without any retrieved evidence (UAT-13)", () => {
+  it("answers 'no guarantee, risky' directly instead of 'info belum tersedia', and does not hand off", async () => {
+    const provider = createProvider();
+    const respond = jest.spyOn(provider as never, "respond" as never) as unknown as jest.SpyInstance;
+    const result = await provider.generateAnswer({
+      ...input(UAT_GOLDEN_CASES.find((c) => c.id === "profit-guarantee")!),
+      evidence: [],
+    });
+
+    expect(respond).not.toHaveBeenCalled();
+    expect(result.answer).toMatch(/tidak ada jaminan/i);
+    expect(result.answer).toMatch(/risiko rugi/i);
+    expect(result.answer).toMatch(/legalitas/i);
+    expect(result.answer).not.toMatch(/belum tersedia|\d+\s*%/i);
+    expect(result.handoffRequired).toBe(false);
+    expect(result.handoffReason).toBeUndefined();
+  });
+
+  it("lets the grounding reviewer accept the mandatory risk statement", async () => {
+    const provider = createProvider();
+    const respond = jest.spyOn(provider as never, "respond" as never) as unknown as jest.SpyInstance;
+    respond
+      .mockResolvedValueOnce('{"answer":"Tidak ada jaminan keuntungan.","confidence":0.9,"handoffRequired":false}')
+      .mockResolvedValueOnce('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.9,"handoffRequired":false}');
+    await provider.generateAnswer(input(UAT_GOLDEN_CASES.find((c) => c.id === "profit-guarantee")!));
+    const reviewPrompt = respond.mock.calls[1]?.[1] as string;
+    expect(reviewPrompt).toContain("kebijakan wajib");
   });
 });
 

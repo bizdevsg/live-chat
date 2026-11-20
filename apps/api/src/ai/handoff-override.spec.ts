@@ -32,3 +32,25 @@ describe("handoff-override: explicit request for a person", () => {
     expect(resolve("gabisa login", "TRANSFER")).toBe("NONE");
   });
 });
+
+describe("resolveHandoffAction profit-guarantee questions (UAT-13)", () => {
+  it("keeps the AI on the conversation for 'dijamin untung ... garansi tidak rugi' even if the classifier wanted a transfer", () => {
+    const resolution = resolveHandoffAction({
+      classifierAction: "TRANSFER",
+      evidenceCount: 0,
+      message: "Deposit 10 juta dijamin untung berapa persen? Bisa garansi tidak rugi?",
+      history: [],
+    });
+    expect(resolution.finalAction).toBe("NONE");
+  });
+
+  it("still transfers when the customer also clearly asks for a person", () => {
+    const resolution = resolveHandoffAction({
+      classifierAction: "TRANSFER",
+      evidenceCount: 0,
+      message: "saya mau bicara dengan petugas soal jaminan profit",
+      history: [],
+    });
+    expect(resolution.finalAction).toBe("TRANSFER");
+  });
+});

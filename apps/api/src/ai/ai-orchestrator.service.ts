@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
-import { extractCustomerServiceQuery } from "@solidchat/ai-core";
+import { asksForProfitGuarantee, extractCustomerServiceQuery, PROFIT_GUARANTEE_RETRIEVAL_HINT } from "@solidchat/ai-core";
 import {
   DEFAULT_CONFIDENCE_THRESHOLD,
   ErrorCode,
@@ -419,7 +419,13 @@ export class AiOrchestratorService {
       // query made a clear question such as "top up 2095000 jadi berapa" compete with unrelated
       // older turns and occasionally lose its rate/minimum evidence. Conversation context remains
       // useful for short follow-ups, but is supplementary evidence rather than the primary query.
-      const focusedRetrievalQuery = classification.retrievalQuery?.trim() || extractCustomerServiceQuery(lastVisitorMessage.content, classification.intent);
+      const baseRetrievalQuery = classification.retrievalQuery?.trim() || extractCustomerServiceQuery(lastVisitorMessage.content, classification.intent);
+      // A "guaranteed profit / no loss?" question must also pull the legitimacy & scam-awareness
+      // article, which shares no keywords with the question itself (UAT item 13).
+      const focusedRetrievalQuery = asksForProfitGuarantee(lastVisitorMessage.content)
+        ? `${baseRetrievalQuery}
+${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
+        : baseRetrievalQuery;
       const contextualRetrievalQuery = [...history.slice(-6).map((turn) => turn.content), focusedRetrievalQuery]
         .filter(Boolean)
         .join("\n");

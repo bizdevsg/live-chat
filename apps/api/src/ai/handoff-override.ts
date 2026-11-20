@@ -1,3 +1,4 @@
+import { asksForProfitGuarantee } from "@solidchat/ai-core";
 import type { ChatTurn } from "@solidchat/shared";
 
 export type HandoffAction = "NONE" | "OFFER" | "TRANSFER" | "OUT_OF_SCOPE";
@@ -97,7 +98,7 @@ export function resolveHandoffAction(input: {
 }): HandoffResolution {
   const { classifierAction, evidenceCount, message, history } = input;
   const base = { classifierAction, evidenceCount };
-  if (/(jaminan profit|pasti untung|garansi profit)/i.test(message) && !asksForHuman(message)) {
+  if (asksForProfitGuarantee(message) && !asksForHuman(message)) {
     return { ...base, finalAction: "NONE", overriddenByEvidence: classifierAction !== "NONE" };
   }
   // The classifier sometimes answers NONE or OFFER to a plain "I want to talk to your staff" and the

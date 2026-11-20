@@ -3,6 +3,21 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Added
+- Menambahkan `packages/ai-core/src/profit-guarantee.spec.ts`.
+- Menambahkan `packages/ai-core/src/profit-guarantee.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/ai/ai-orchestrator.service.ts`.
+- Memperbarui `apps/api/src/ai/handoff-override.spec.ts`.
+- Memperbarui `apps/api/src/ai/handoff-override.ts`.
+- Memperbarui `package.json`.
+- Memperbarui `packages/ai-core/src/golden/uat-golden.spec.ts`.
+- Memperbarui `packages/ai-core/src/golden/uat-golden.ts`.
+- Memperbarui `packages/ai-core/src/index.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
+
+## [0.30.2] - 2026-11-20
 ### Changed
 - Memperbarui `apps/dashboard/src/app/(dashboard)/inbox/[conversationId]/page.tsx`.
 - Memperbarui `package.json`.
@@ -1764,7 +1779,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...HEAD
+[0.30.2]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...v0.30.0
 [0.29.27]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...v0.29.27

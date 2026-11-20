@@ -1,3 +1,4 @@
+import { asksForProfitGuarantee, PROFIT_GUARANTEE_PROMPT_RULE, PROFIT_GUARANTEE_REVIEW_RULE, profitGuaranteeAnswer } from "../profit-guarantee";
 import OpenAI from "openai";
 import {
   AiIntent,
@@ -742,15 +743,16 @@ export class OpenAiProvider implements AiProvider {
     // ask the LLM to "be honest" about not knowing (which is exactly the instruction it ignored
     // when it invented "akun standar"/"akun syariah" out of general broker knowledge), skip the
     // LLM entirely for this case. No LLM call means no chance to hallucinate.
+    const profitGuarantee = asksForProfitGuarantee(input.message);
     if (input.evidence.length === 0) {
       return {
-        answer: /(jaminan profit|pasti untung|garansi profit)/i.test(input.message)
-          ? "Profit tidak dapat dijamin, dan trading memiliki risiko kerugian."
-          : await this.generateNoAnswerReply(input),
-        confidence: 0.2,
+        // A "guaranteed profit?" question needs no knowledge: the answer is always "no guarantee,
+        // trading is risky". It is not a knowledge gap, so no handoff either (UAT item 13).
+        answer: profitGuarantee ? profitGuaranteeAnswer(input.language) : await this.generateNoAnswerReply(input),
+        confidence: profitGuarantee ? 0.9 : 0.2,
         intent: input.intent,
-        handoffRequired: true,
-        handoffReason: "KNOWLEDGE_INSUFFICIENT",
+        handoffRequired: !profitGuarantee,
+        handoffReason: profitGuarantee ? undefined : "KNOWLEDGE_INSUFFICIENT",
         sources: [],
       };
     }
@@ -793,6 +795,7 @@ export class OpenAiProvider implements AiProvider {
       "Jika dokumen referensi tidak cukup, katakan secara jujur bahwa informasinya belum tersedia dan arahkan ke petugas manusia — tanpa menyebut kata 'dokumen' atau 'artikel'.",
       "Jangan pernah menjanjikan profit, memberi rekomendasi buy atau sell personal, atau meminta OTP, PIN, atau password.",
       "Jika customer menanyakan atau mengklaim profit pasti, jelaskan dengan tegas bahwa profit tidak dapat dijamin dan trading mengandung risiko.",
+      ...(profitGuarantee ? [PROFIT_GUARANTEE_PROMPT_RULE] : []),
       ...(revisionInstruction ? [`Perbaikan internal: ${revisionInstruction}. Jangan tampilkan komentar pemeriksaan kepada customer.`] : []),
       "Jangan pernah menggambarkan produk, akun, atau trading sebagai 'risiko rendah', 'tanpa risiko besar', aman, atau cocok belajar karena risikonya kecil. Jika menyebut risiko, sampaikan secara netral bahwa trading berisiko dan jangan menambahkan penilaian risiko yang tidak tertulis di evidence.",
       "Jika evidence memuat satu atau lebih fakta yang menjawab pertanyaan, evidence SUDAH CUKUP untuk dijawab. Sampaikan seluruh fakta relevan yang tersedia secara langsung. Jangan menolak, mengatakan informasi belum tersedia, atau mengarahkan ke petugas hanya karena evidence tidak memuat detail tambahan yang tidak ditanyakan. Jika customer meminta detail lebih banyak daripada yang tersedia, jawab dulu data yang ada lalu jelaskan singkat bagian mana yang belum tercantum.",
@@ -936,6 +939,7 @@ export class OpenAiProvider implements AiProvider {
       message: input.message,
       draftAnswer: draft.answer,
       evidenceBlock: evidenceBlock || "(tidak ada dokumen relevan)",
+      ...(profitGuarantee ? { rules: [...GROUNDING_REVIEW_RULES, PROFIT_GUARANTEE_REVIEW_RULE] } : {}),
     });
 
     const reviewText = await this.respond(this.config.reviewModel, reviewSystem, input.message, {
