@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { getRequestContext } from "./request-context";
 
 export interface RecordAuditLogInput {
   organizationId?: string | null;
@@ -47,6 +48,11 @@ export class AuditLogService {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(input: RecordAuditLogInput): Promise<void> {
+    // Explicit values win; otherwise fall back to the current request (SC-060: these were mostly null).
+    const context = getRequestContext();
+    const ipAddress = input.ipAddress ?? context.ipAddress ?? null;
+    const userAgent = input.userAgent ?? context.userAgent ?? null;
+    const requestId = input.requestId ?? context.requestId ?? null;
     await this.prisma.auditLog.create({
       data: {
         organizationId: input.organizationId ?? null,
@@ -57,9 +63,9 @@ export class AuditLogService {
         resourceId: input.resourceId ?? null,
         beforeData: input.beforeData ? (maskSensitive(input.beforeData) as object) : undefined,
         afterData: input.afterData ? (maskSensitive(input.afterData) as object) : undefined,
-        ipAddress: input.ipAddress ?? null,
-        userAgent: input.userAgent ?? null,
-        requestId: input.requestId ?? null,
+        ipAddress,
+        userAgent,
+        requestId,
       },
     });
   }

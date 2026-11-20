@@ -1,3 +1,4 @@
+import { contextFromHandshake, runWithRequestContext } from "../common/audit/request-context";
 import {
   ConnectedSocket,
   MessageBody,
@@ -157,22 +158,27 @@ export class DashboardGateway implements OnGatewayInit, OnGatewayConnection, OnG
     await this.agentService.setStatus(client.data.user.sub, client.data.user.organizationId, body.availability);
   }
 
+  /** Socket events have no HTTP request, so give audit records the socket's ip / user agent. */
+  private inClientContext<T>(client: DashboardSocket, fn: () => Promise<T>): Promise<T> {
+    return runWithRequestContext(contextFromHandshake(client.handshake, `ws_${client.id}`), fn);
+  }
+
   @SubscribeMessage("conversation:accept")
   async onAccept(@ConnectedSocket() client: DashboardSocket, @MessageBody() body: { conversationId: string }) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.accept(body.conversationId, client.data.user.sub);
+    await this.inClientContext(client, () => this.conversations.accept(body.conversationId, client.data.user.sub));
   }
 
   @SubscribeMessage("conversation:takeover")
   async onTakeover(@ConnectedSocket() client: DashboardSocket, @MessageBody() body: { conversationId: string }) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.takeover(body.conversationId, client.data.user.sub);
+    await this.inClientContext(client, () => this.conversations.takeover(body.conversationId, client.data.user.sub));
   }
 
   @SubscribeMessage("conversation:return_to_ai")
   async onReturnToAi(@ConnectedSocket() client: DashboardSocket, @MessageBody() body: { conversationId: string }) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.returnToAi(body.conversationId, client.data.user.sub);
+    await this.inClientContext(client, () => this.conversations.returnToAi(body.conversationId, client.data.user.sub));
   }
 
   @SubscribeMessage("conversation:transfer")
@@ -181,13 +187,15 @@ export class DashboardGateway implements OnGatewayInit, OnGatewayConnection, OnG
     @MessageBody() body: { conversationId: string; toAgentId?: string; toTeamId?: string },
   ) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.transfer(body.conversationId, client.data.user.sub, { toAgentId: body.toAgentId, toTeamId: body.toTeamId });
+    await this.inClientContext(client, () =>
+      this.conversations.transfer(body.conversationId, client.data.user.sub, { toAgentId: body.toAgentId, toTeamId: body.toTeamId }),
+    );
   }
 
   @SubscribeMessage("conversation:resolve")
   async onResolve(@ConnectedSocket() client: DashboardSocket, @MessageBody() body: { conversationId: string }) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.resolve(body.conversationId, client.data.user.sub);
+    await this.inClientContext(client, () => this.conversations.resolve(body.conversationId, client.data.user.sub));
   }
 
   @SubscribeMessage("message:send")
@@ -196,15 +204,17 @@ export class DashboardGateway implements OnGatewayInit, OnGatewayConnection, OnG
     @MessageBody() body: { conversationId: string; content: string; clientMessageId?: string; isInternal?: boolean },
   ) {
     await this.agentService.assertConversationAccess(client.data.user, body.conversationId);
-    await this.conversations.postMessage({
-      conversationId: body.conversationId,
-      senderType: SenderType.AGENT,
-      senderId: client.data.user.sub,
-      content: body.content,
-      messageType: body.isInternal ? MessageType.INTERNAL_NOTE : MessageType.TEXT,
-      isInternal: body.isInternal ?? false,
-      clientMessageId: body.clientMessageId,
-    });
+    await this.inClientContext(client, () =>
+      this.conversations.postMessage({
+        conversationId: body.conversationId,
+        senderType: SenderType.AGENT,
+        senderId: client.data.user.sub,
+        content: body.content,
+        messageType: body.isInternal ? MessageType.INTERNAL_NOTE : MessageType.TEXT,
+        isInternal: body.isInternal ?? false,
+        clientMessageId: body.clientMessageId,
+      }),
+    );
   }
 
   @SubscribeMessage("message:read")

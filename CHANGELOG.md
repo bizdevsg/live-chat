@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/common/audit/request-context.ts`.
+- Menambahkan `apps/api/src/conversations/conversations.audit.spec.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/common/audit/audit-log.service.ts`.
+- Memperbarui `apps/api/src/common/middleware/request-id.middleware.ts`.
+- Memperbarui `apps/api/src/conversations/conversations.service.ts`.
+- Memperbarui `apps/api/src/realtime/dashboard.gateway.ts`.
+- Memperbarui `package.json`.
+
+## [0.29.24] - 2026-11-20
+### Added
 - Menambahkan `apps/widget/src/lib/rich-text.test.tsx`.
 
 ### Changed
@@ -1695,7 +1707,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.23...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.24...HEAD
+[0.29.24]: https://github.com/bizdevsg/live-chat/compare/v0.29.23...v0.29.24
 [0.29.23]: https://github.com/bizdevsg/live-chat/compare/v0.29.22...v0.29.23
 [0.29.22]: https://github.com/bizdevsg/live-chat/compare/v0.29.21...v0.29.22
 [0.29.21]: https://github.com/bizdevsg/live-chat/compare/v0.29.20...v0.29.21

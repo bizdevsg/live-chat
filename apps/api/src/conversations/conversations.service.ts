@@ -251,6 +251,43 @@ export class ConversationsService {
     });
   }
 
+  private auditSnapshot(conversation: { status: string; handlerType: string; assignedAgentId: string | null; assignedTeamId?: string | null }) {
+    return {
+      status: conversation.status,
+      handlerType: conversation.handlerType,
+      assignedAgentId: conversation.assignedAgentId,
+      assignedTeamId: conversation.assignedTeamId ?? null,
+    };
+  }
+
+  /**
+   * Writes one audit record for an agent action (SC-060). ip / user agent / request id come from the
+   * request context. Auditing must never break the action it describes, so a failure is only logged.
+   */
+  private async audit(
+    conversation: { organizationId: string },
+    actorId: string,
+    action: string,
+    conversationId: string,
+    beforeData: unknown,
+    afterData: unknown,
+  ) {
+    try {
+      await this.auditLog.record({
+        organizationId: conversation.organizationId,
+        actorType: "USER",
+        actorId,
+        action,
+        resourceType: "conversation",
+        resourceId: conversationId,
+        beforeData,
+        afterData,
+      });
+    } catch (error) {
+      this.logger.error(`Gagal mencatat audit ${action} untuk conversation ${conversationId}: ${String(error)}`);
+    }
+  }
+
   private shouldReleaseAgent(conversation: { assignedAgentId: string | null; status: string; handlerType: string }) {
     return (
       !!conversation.assignedAgentId &&
@@ -541,6 +578,18 @@ export class ConversationsService {
     }
 
     const enrichedMessage = await this.enrichSenderName(message);
+    if (input.senderType === SenderType.AGENT && input.senderId && conversation.organizationId) {
+      // Metadata only — never the message text.
+      const internal = input.isInternal ?? false;
+      await this.audit(
+        conversation,
+        input.senderId,
+        internal ? "conversation.internal_note_add" : "conversation.agent_message_send",
+        input.conversationId,
+        undefined,
+        { messageId: message.id, messageType: message.messageType, length: content.length, attachmentCount: input.attachments?.length ?? 0 },
+      );
+    }
     if (isCustomerFacingSender) {
       if (conversation.handlerType === HandlerType.AI && conversation.status === ConversationStatus.AI_ACTIVE) {
         await this.safelyRefreshAiInactivityTimeout(input.conversationId, message.createdAt);
@@ -985,23 +1034,18 @@ export class ConversationsService {
     }
 
     await this.assignToAgent(conversationId, agentId, "MANUAL", { slotAlreadyReserved: true, conversationAlreadyClaimed: true });
-    return this.getConversationOrThrow(conversationId);
+    const accepted = await this.getConversationOrThrow(conversationId);
+    await this.audit(conversation, agentId, "conversation.accept", conversationId, this.auditSnapshot(conversation), this.auditSnapshot(accepted));
+    return accepted;
   }
 
   async takeover(conversationId: string, agentId: string) {
     const before = await this.getConversationOrThrow(conversationId);
     await this.assignToAgent(conversationId, agentId, "MANUAL");
-    await this.auditLog.record({
-      organizationId: before.organizationId,
-      actorType: "USER",
-      actorId: agentId,
-      action: "conversation.takeover",
-      resourceType: "conversation",
-      resourceId: conversationId,
-      beforeData: { handlerType: before.handlerType },
-      afterData: { handlerType: HandlerType.HUMAN },
-    });
-    return this.getConversationOrThrow(conversationId);
+    const after = await this.getConversationOrThrow(conversationId);
+    // Recorded on every call, including a repeat takeover of the same conversation.
+    await this.audit(before, agentId, "conversation.takeover", conversationId, this.auditSnapshot(before), this.auditSnapshot(after));
+    return after;
   }
 
   async returnToAi(conversationId: string, agentId: string) {
@@ -1020,6 +1064,14 @@ export class ConversationsService {
     // warning -> auto close) must run again even if the visitor stays silent.
     await this.safelyRefreshAiInactivityTimeout(conversationId, new Date());
     await this.logEvent(conversationId, "conversation.returned_to_ai", "USER", agentId, {});
+    await this.audit(
+      conversation,
+      agentId,
+      "conversation.return_to_ai",
+      conversationId,
+      this.auditSnapshot(conversation),
+      { status: ConversationStatus.AI_ACTIVE, handlerType: HandlerType.AI, assignedAgentId: null, assignedTeamId: conversation.assignedTeamId ?? null },
+    );
     await this.postSystemMessage(conversationId, "Percakapan dikembalikan ke AI supaya kakak tetap terbantu.");
     this.realtime.toConversation(conversationId, "conversation:updated", {
       conversationId,
@@ -1203,7 +1255,16 @@ export class ConversationsService {
 
     await this.logEvent(conversationId, "conversation.transferred", "USER", actorId, target);
     await this.safelyScheduleClaraWebhook(conversationId);
-    return this.getConversationOrThrow(conversationId);
+    const transferred = await this.getConversationOrThrow(conversationId);
+    await this.audit(
+      conversation,
+      actorId,
+      "conversation.transfer",
+      conversationId,
+      this.auditSnapshot(conversation),
+      { ...this.auditSnapshot(transferred), target },
+    );
+    return transferred;
   }
 
   async resolve(conversationId: string, actorId: string) {
@@ -1219,6 +1280,7 @@ export class ConversationsService {
       data: { status: ConversationStatus.RESOLVED, resolvedAt: new Date() },
     });
     await this.logEvent(conversationId, "conversation.resolved", "USER", actorId, {});
+    await this.audit(conversation, actorId, "conversation.resolve", conversationId, this.auditSnapshot(conversation), this.auditSnapshot(updated));
     await this.safelyScheduleClaraWebhook(conversationId);
     this.realtime.toConversation(conversationId, "conversation:updated", { conversationId, status: ConversationStatus.RESOLVED });
     return updated;
@@ -1246,6 +1308,7 @@ export class ConversationsService {
       this.realtime.toTeam(conversation.assignedTeamId, "queue:updated", { conversationId, siteId: conversation.siteId });
     }
     await this.logEvent(conversationId, "conversation.reopened", "USER", actorId, {});
+    await this.audit(conversation, actorId, "conversation.reopen", conversationId, this.auditSnapshot(conversation), this.auditSnapshot(updated));
     await this.safelyRefreshAgentReplyTimeout(conversationId);
     await this.safelyScheduleClaraWebhook(conversationId);
     return updated;
