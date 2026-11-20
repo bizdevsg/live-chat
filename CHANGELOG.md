@@ -4,6 +4,19 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/auth/auth-cookies.util.spec.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/auth/auth-cookies.util.ts`.
+- Memperbarui `apps/api/src/auth/auth.controller.ts`.
+- Memperbarui `apps/api/src/main.ts`.
+- Memperbarui `apps/dashboard/src/lib/api-client.ts`.
+- Memperbarui `apps/dashboard/src/lib/auth-token-store.ts`.
+- Memperbarui `apps/dashboard/src/lib/socket.ts`.
+- Memperbarui `package.json`.
+
+## [0.29.19] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/common/security/swagger.spec.ts`.
 - Menambahkan `apps/api/src/common/security/swagger.ts`.
 
@@ -1630,7 +1643,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.18...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.19...HEAD
+[0.29.19]: https://github.com/bizdevsg/live-chat/compare/v0.29.18...v0.29.19
 [0.29.18]: https://github.com/bizdevsg/live-chat/compare/v0.29.17...v0.29.18
 [0.29.17]: https://github.com/bizdevsg/live-chat/compare/v0.29.16...v0.29.17
 [0.29.16]: https://github.com/bizdevsg/live-chat/compare/v0.29.15...v0.29.16

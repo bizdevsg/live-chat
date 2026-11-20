@@ -65,6 +65,18 @@ async function bootstrap() {
   ]
     .map((origin) => origin?.trim())
     .filter((origin): origin is string => Boolean(origin));
+  // SC-079b: only the dashboard origins may send cookies (credentials). Widget host sites
+  // (SiteDomain), the widget origin and browser extensions get CORS without credentials.
+  const credentialedOrigins = new Set(
+    [
+      ...developmentOrigins,
+      config.get<string>("APP_URL"),
+      ...(config.get<string>("CORS_ALLOWED_ORIGINS") ?? "").split(","),
+    ]
+      .map((origin) => origin?.trim())
+      .filter((origin): origin is string => Boolean(origin))
+      .map((origin) => parseOrigin(origin)?.origin ?? origin),
+  );
   const allowedOrigins = new Set(
     configuredOrigins
       .map((origin) => parseOrigin(origin)?.origin ?? origin)
@@ -78,49 +90,32 @@ async function bootstrap() {
   const publicKnowledgeEnabled = Boolean(config.get<string>("PUBLIC_KNOWLEDGE_API_KEY")?.trim());
   const chromeExtensionOriginPattern = /^chrome-extension:\/\/[a-p]{32}$/;
 
-  app.enableCors({
-    origin: async (origin, callback) => {
-      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-      if ((whatsappAssistantEnabled || publicKnowledgeEnabled) && chromeExtensionOriginPattern.test(origin)) {
-        return callback(null, true);
-      }
+  const isOriginAllowed = async (origin: string): Promise<boolean> => {
+    if (allowedOrigins.has(origin)) return true;
+    if ((whatsappAssistantEnabled || publicKnowledgeEnabled) && chromeExtensionOriginPattern.test(origin)) return true;
 
-      const parsedOrigin = parseOrigin(origin);
-      if (!parsedOrigin) {
-        callback(new Error("Origin tidak diizinkan oleh kebijakan CORS."), false);
-        return;
-      }
+    const parsedOrigin = parseOrigin(origin);
+    if (!parsedOrigin) return false;
 
-      try {
-        const matchingDomain = await prisma.siteDomain.findFirst({
-          where: {
-            domain: {
-              in: [parsedOrigin.host, parsedOrigin.hostname],
-            },
-          },
-          select: { id: true },
-        });
-        if (matchingDomain) {
-          callback(null, true);
-          return;
-        }
+    const matchingDomain = await prisma.siteDomain.findFirst({
+      where: { domain: { in: [parsedOrigin.host, parsedOrigin.hostname] } },
+      select: { id: true },
+    });
+    if (matchingDomain) return true;
 
-        const wildcardDomains = await prisma.siteDomain.findMany({
-          where: { domain: { startsWith: "*." } },
-          select: { domain: true },
-        });
-        if (wildcardDomains.some((entry) => wildcardMatches(parsedOrigin.hostname, entry.domain.toLowerCase()))) {
-          callback(null, true);
-          return;
-        }
-      } catch {
-        callback(new Error("Gagal memvalidasi origin CORS."), false);
-        return;
-      }
+    const wildcardDomains = await prisma.siteDomain.findMany({
+      where: { domain: { startsWith: "*." } },
+      select: { domain: true },
+    });
+    return wildcardDomains.some((entry) => wildcardMatches(parsedOrigin.hostname, entry.domain.toLowerCase()));
+  };
 
-      callback(new Error("Origin tidak diizinkan oleh kebijakan CORS."), false);
-    },
-    credentials: true,
+  app.enableCors((req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin) return callback(null, { origin: true, credentials: false });
+    isOriginAllowed(origin)
+      .then((allowed) => callback(null, { origin: allowed, credentials: allowed && credentialedOrigins.has(origin) }))
+      .catch(() => callback(null, { origin: false, credentials: false }));
   });
 
   app.useGlobalPipes(

@@ -1,4 +1,4 @@
-import { authTokenStore, type StoredAuthTokens } from "./auth-token-store";
+import { authTokenStore } from "./auth-token-store";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -19,9 +19,17 @@ interface ApiEnvelope<T> {
   error?: { code: string; message: string; requestId: string };
 }
 
-interface AuthTokensResponse extends StoredAuthTokens {
+interface AuthTokensResponse {
+  accessToken: string;
   expiresIn: number;
 }
+
+// Tells the API to keep the refresh token in the HttpOnly cookie only (SC-079b).
+const COOKIE_AUTH_HEADER = { "X-Auth-Mode": "cookie" } as const;
+
+// Endpoints that must never trigger a refresh-and-retry loop.
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/refresh", "/auth/logout", "/auth/forgot-password", "/auth/reset-password"];
+const shouldRefreshOn401 = (path: string) => !NO_REFRESH_PATHS.some((p) => path.includes(p));
 
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -29,17 +37,14 @@ async function tryRefresh(): Promise<boolean> {
   refreshPromise ??= fetch(`${API_URL}/api/v1/auth/refresh`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: authTokenStore.getRefreshToken() ?? undefined }),
+    headers: { "Content-Type": "application/json", ...COOKIE_AUTH_HEADER },
+    body: JSON.stringify({}),
   })
     .then(async (res) => {
       if (!res.ok) return false;
       const body = (await res.json().catch(() => ({}))) as ApiEnvelope<AuthTokensResponse>;
-      if (!body.success || !body.data?.accessToken || !body.data?.refreshToken) return false;
-      authTokenStore.setTokens({
-        accessToken: body.data.accessToken,
-        refreshToken: body.data.refreshToken,
-      });
+      if (!body.success || !body.data?.accessToken) return false;
+      authTokenStore.setAccessToken(body.data.accessToken);
       return true;
     })
     .finally(() => {
@@ -56,11 +61,12 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     headers: {
       ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(path.includes("/auth/login") ? COOKIE_AUTH_HEADER : {}),
       ...init.headers,
     },
   });
 
-  if (response.status === 401 && retry && !path.includes("/auth/")) {
+  if (response.status === 401 && retry && shouldRefreshOn401(path)) {
     const refreshed = await tryRefresh();
     if (refreshed) return request<T>(path, init, false);
   }
@@ -78,12 +84,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
   if ((path === "/api/v1/auth/login" || path === "/api/v1/auth/refresh") && body.data && typeof body.data === "object") {
     const authData = body.data as Partial<AuthTokensResponse>;
-    if (authData.accessToken && authData.refreshToken) {
-      authTokenStore.setTokens({
-        accessToken: authData.accessToken,
-        refreshToken: authData.refreshToken,
-      });
-    }
+    if (authData.accessToken) authTokenStore.setAccessToken(authData.accessToken);
   }
 
   return body.data as T;
@@ -98,7 +99,7 @@ async function requestBlob(path: string, retry = true): Promise<Blob> {
     headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
   });
 
-  if (response.status === 401 && retry && !path.includes("/auth/")) {
+  if (response.status === 401 && retry && shouldRefreshOn401(path)) {
     const refreshed = await tryRefresh();
     if (refreshed) return requestBlob(path, false);
   }

@@ -1,32 +1,33 @@
-const ACCESS_TOKEN_KEY = "solidchat_dashboard_access_token";
-const REFRESH_TOKEN_KEY = "solidchat_dashboard_refresh_token";
+/**
+ * SC-079b: the access token lives only in memory (lost on reload, restored through
+ * POST /auth/refresh using the HttpOnly refresh cookie). The refresh token is never
+ * readable by page scripts — the API keeps it in an HttpOnly cookie.
+ */
+const LEGACY_KEYS = ["solidchat_dashboard_access_token", "solidchat_dashboard_refresh_token"];
 
-function canUseStorage() {
-  return typeof window !== "undefined";
+let accessToken: string | null = null;
+
+/** Remove tokens left in localStorage by older dashboard versions. */
+function purgeLegacyStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // storage may be unavailable (private mode); nothing to purge then.
+  }
 }
 
-export interface StoredAuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
+purgeLegacyStorage();
 
 export const authTokenStore = {
   getAccessToken() {
-    if (!canUseStorage()) return null;
-    return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+    return accessToken;
   },
-  getRefreshToken() {
-    if (!canUseStorage()) return null;
-    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
-  },
-  setTokens(tokens: StoredAuthTokens) {
-    if (!canUseStorage()) return;
-    window.localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-    window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  setAccessToken(token: string) {
+    accessToken = token;
   },
   clear() {
-    if (!canUseStorage()) return;
-    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    accessToken = null;
+    purgeLegacyStorage();
   },
 };

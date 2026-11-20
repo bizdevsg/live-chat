@@ -8,7 +8,7 @@ let dashboardSocketReady = false;
 
 /**
  * One shared connection to the /dashboard namespace. Auth is a Bearer access token read
- * from localStorage. The token is short-lived, so `auth` is a callback — socket.io invokes
+ * from memory (the cookie is the fallback). The token is short-lived, so `auth` is a callback — socket.io invokes
  * it on every (re)connection attempt, always picking up the freshest token (the HTTP layer
  * keeps it rotated). If a handshake is still rejected (token expired between calls), refresh
  * once and let the automatic reconnect retry with the new token — no page reload needed.

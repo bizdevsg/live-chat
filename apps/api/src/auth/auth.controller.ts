@@ -8,7 +8,7 @@ import { ChangePasswordDto, ForgotPasswordDto, LoginDto, RefreshDto, ResetPasswo
 import { Public } from "../common/decorators/public.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import type { JwtAccessPayload } from "@solidchat/shared";
-import { REFRESH_COOKIE, clearAuthCookies, setAuthCookies } from "./auth-cookies.util";
+import { REFRESH_COOKIE, clearAuthCookies, setAuthCookies, toClientTokens } from "./auth-cookies.util";
 import { AgentService } from "../agent/agent.service";
 
 const MAX_NOTIFICATION_SOUND_BYTES = 5 * 1024 * 1024;
@@ -42,7 +42,7 @@ export class AuthController {
       userAgent: req.headers["user-agent"],
     });
     setAuthCookies(req, res, this.config, tokens.accessToken, tokens.refreshToken);
-    return { success: true, data: tokens };
+    return { success: true, data: toClientTokens(req, tokens) };
   }
 
   @Public()
@@ -55,7 +55,7 @@ export class AuthController {
       userAgent: req.headers["user-agent"],
     });
     setAuthCookies(req, res, this.config, tokens.accessToken, tokens.refreshToken);
-    return { success: true, data: tokens };
+    return { success: true, data: toClientTokens(req, tokens) };
   }
 
   @Post("logout")

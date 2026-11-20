@@ -13,7 +13,28 @@ export const REFRESH_COOKIE = "refresh_token";
 export function setAuthCookies(req: Request, res: Response, config: ConfigService, accessToken: string, refreshToken: string): void {
   const common = resolveCookieOptions(req, config);
   res.cookie(ACCESS_COOKIE, accessToken, { ...common, maxAge: 15 * 60 * 1000 });
-  res.cookie(REFRESH_COOKIE, refreshToken, { ...common, maxAge: 30 * 24 * 60 * 60 * 1000, path: "/api/v1/auth" });
+  // The refresh token is only ever sent to /api/v1/auth. SameSite=Strict whenever the dashboard
+  // and API share a host; cross-origin deployments keep the resolved policy (None+Secure).
+  const refreshSameSite = common.sameSite === "none" ? "none" : "strict";
+  res.cookie(REFRESH_COOKIE, refreshToken, {
+    ...common,
+    sameSite: refreshSameSite,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    path: "/api/v1/auth",
+  });
+}
+
+/**
+ * Browser dashboards send `X-Auth-Mode: cookie`: the refresh token then lives only in the
+ * HttpOnly cookie and is withheld from the JSON body so page scripts never see it.
+ */
+export function toClientTokens<T extends { refreshToken: string }>(req: Request, tokens: T): Omit<T, "refreshToken"> | T {
+  if (req.headers["x-auth-mode"] === "cookie") {
+    const { refreshToken: _omit, ...rest } = tokens;
+    void _omit;
+    return rest;
+  }
+  return tokens;
 }
 
 export function clearAuthCookies(req: Request, res: Response, config: ConfigService): void {
