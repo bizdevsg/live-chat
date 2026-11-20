@@ -3,9 +3,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, LoaderCircle, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, LoaderCircle, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useConversationRealtimeStore } from "@/lib/conversation-realtime-store";
 import { getDashboardSocket } from "@/lib/socket";
 import type { ConversationSummary } from "@/lib/types";
@@ -73,6 +74,10 @@ export default function InboxLayout({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<Tab>("waiting");
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
+  // SC-049: search by customer name / email / phone / message text, debounced 300 ms.
+  const [searchInput, setSearchInput] = useState("");
+  const searchTerm = useDebouncedValue(searchInput.trim(), 300);
+  const searchQs = searchTerm ? `?q=${encodeURIComponent(searchTerm)}` : "";
   const queryClient = useQueryClient();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
@@ -84,31 +89,35 @@ export default function InboxLayout({ children }: { children: ReactNode }) {
   // connection is down (e.g. a dropped tunnel). refetchIntervalInBackground keeps it running
   // when the agent has the inbox open in an unfocused tab.
   const waitingQuery = useQuery({
-    queryKey: ["agent", "queue"],
-    queryFn: () => apiClient.get<ConversationSummary[]>("/api/v1/agent/queue"),
+    queryKey: ["agent", "queue", searchTerm],
+    queryFn: () => apiClient.get<ConversationSummary[]>(`/api/v1/agent/queue${searchQs}`),
+    placeholderData: keepPreviousData,
     refetchInterval: 15000,
     refetchIntervalInBackground: true,
   });
 
   const mineQuery = useQuery({
-    queryKey: ["agent", "conversations", "mine"],
-    queryFn: () => apiClient.get<ConversationSummary[]>("/api/v1/agent/conversations"),
+    queryKey: ["agent", "conversations", "mine", searchTerm],
+    queryFn: () => apiClient.get<ConversationSummary[]>(`/api/v1/agent/conversations${searchQs}`),
+    placeholderData: keepPreviousData,
     refetchInterval: 15000,
     refetchIntervalInBackground: true,
     enabled: !isSuperAdmin,
   });
 
   const closedQuery = useQuery({
-    queryKey: ["agent", "conversations", "closed-without-agent-reply"],
-    queryFn: () => apiClient.get<ConversationSummary[]>("/api/v1/agent/closed"),
+    queryKey: ["agent", "conversations", "closed-without-agent-reply", searchTerm],
+    queryFn: () => apiClient.get<ConversationSummary[]>(`/api/v1/agent/closed${searchQs}`),
+    placeholderData: keepPreviousData,
     refetchInterval: 15000,
     refetchIntervalInBackground: true,
     enabled: !isSuperAdmin,
   });
 
   const allQuery = useQuery({
-    queryKey: ["agent", "conversations", "all"],
-    queryFn: () => apiClient.get<ConversationSummary[]>("/api/v1/agent/conversations/all"),
+    queryKey: ["agent", "conversations", "all", searchTerm],
+    queryFn: () => apiClient.get<ConversationSummary[]>(`/api/v1/agent/conversations/all${searchQs}`),
+    placeholderData: keepPreviousData,
     refetchInterval: 15000,
     refetchIntervalInBackground: true,
     enabled: isSuperAdmin,
@@ -222,6 +231,30 @@ export default function InboxLayout({ children }: { children: ReactNode }) {
             </Button>
           </div>
         ) : null}
+        <div className="border-b border-ink-600 p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              maxLength={100}
+              placeholder="Cari nama, email, telepon, atau pesan"
+              aria-label="Cari percakapan"
+              className="h-9 w-full rounded-lg border border-ink-600 bg-ink-900 pl-8 pr-8 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-gold-500"
+            />
+            {searchInput ? (
+              <button
+                type="button"
+                onClick={() => setSearchInput("")}
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-500 hover:text-zinc-200"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
         <div className="flex border-b border-ink-600 text-xs">
           {tabs.map((t) => (
             <button
@@ -239,7 +272,11 @@ export default function InboxLayout({ children }: { children: ReactNode }) {
           ))}
         </div>
         <div className="scrollbar-thin flex-1 overflow-y-auto">
-          {list.length === 0 && <p className="p-4 text-center text-xs text-zinc-600">Tidak ada conversation.</p>}
+          {list.length === 0 && (
+            <p className="p-4 text-center text-xs text-zinc-600">
+              {searchTerm ? `Tidak ada percakapan yang cocok dengan "${searchTerm}".` : "Tidak ada conversation."}
+            </p>
+          )}
           {list.map((c) => (
             (() => {
               const customerName = c.customer?.name ?? c.leads?.[0]?.name ?? c.context?.pageTitle ?? "Visitor anonim";

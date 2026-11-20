@@ -56,7 +56,7 @@ describe("handoff metric consistency (SC-054)", () => {
     expect(overview.handoffCount).toBe(1);
     expect(overview.handoffRate).toBeCloseTo(1 / 3);
     const handoffCall = prisma.conversation.count.mock.calls.find(([arg]) => arg.where.events);
-    expect(handoffCall?.[0].where.events.some).toMatchObject({ type: "handoff.requested", createdAt: { gte: expect.any(Date), lte: expect.any(Date) } });
+    expect(handoffCall?.[0].where.events?.some).toMatchObject({ type: "handoff.requested", createdAt: { gte: expect.any(Date), lte: expect.any(Date) } });
   });
 
   it("uses the identical definition as the admin overview card for the same window", async () => {

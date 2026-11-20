@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/dashboard/src/hooks/use-debounced-value.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/agent/agent.controller.ts`.
+- Memperbarui `apps/api/src/agent/agent.service.spec.ts`.
+- Memperbarui `apps/api/src/agent/agent.service.ts`.
+- Memperbarui `apps/api/src/analytics/analytics.service.spec.ts`.
+- Memperbarui `apps/dashboard/src/app/(dashboard)/inbox/layout.tsx`.
+- Memperbarui `package.json`.
+
+## [0.29.27] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/analytics/handoff-metric.ts`.
 
 ### Changed
@@ -1731,7 +1743,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...HEAD
+[0.29.27]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...v0.29.27
 [0.29.26]: https://github.com/bizdevsg/live-chat/compare/v0.29.25...v0.29.26
 [0.29.25]: https://github.com/bizdevsg/live-chat/compare/v0.29.24...v0.29.25
 [0.29.24]: https://github.com/bizdevsg/live-chat/compare/v0.29.23...v0.29.24

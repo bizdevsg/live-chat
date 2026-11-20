@@ -25,8 +25,8 @@ export class AgentController {
   ) {}
 
   @Get("queue")
-  async queue(@CurrentUser() user: JwtAccessPayload) {
-    const data = await this.agentService.queue(user);
+  async queue(@CurrentUser() user: JwtAccessPayload, @Query("q") q?: string) {
+    const data = await this.agentService.queue(user, q);
     const withDeadline = await Promise.all(
       data.map(async (conversation) => ({
         ...conversation,
@@ -40,14 +40,14 @@ export class AgentController {
   }
 
   @Get("conversations")
-  async myConversations(@CurrentUser() user: JwtAccessPayload, @Query("status") status?: string) {
-    const data = await this.agentService.myConversations(user, status);
+  async myConversations(@CurrentUser() user: JwtAccessPayload, @Query("status") status?: string, @Query("q") q?: string) {
+    const data = await this.agentService.myConversations(user, status, q);
     return { success: true, data };
   }
 
   @Get("conversations/all")
-  async allConversations(@CurrentUser() user: JwtAccessPayload) {
-    const data = await this.agentService.allConversations(user);
+  async allConversations(@CurrentUser() user: JwtAccessPayload, @Query("q") q?: string) {
+    const data = await this.agentService.allConversations(user, q);
     return { success: true, data };
   }
 
@@ -58,8 +58,8 @@ export class AgentController {
   }
 
   @Get("closed")
-  async closedByVisitorWithoutAgentReply(@CurrentUser() user: JwtAccessPayload) {
-    const data = await this.agentService.closedByVisitorWithoutAgentReply(user);
+  async closedByVisitorWithoutAgentReply(@CurrentUser() user: JwtAccessPayload, @Query("q") q?: string) {
+    const data = await this.agentService.closedByVisitorWithoutAgentReply(user, q);
     return { success: true, data };
   }
 

@@ -258,3 +258,59 @@ describe("AgentService automatic auth presence", () => {
     expect(prisma.agentProfile.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe("AgentService inbox search (SC-049)", () => {
+  function create() {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      conversation: { findMany },
+      teamMember: { findMany: jest.fn().mockResolvedValue([{ teamId: "team-1" }]) },
+    };
+    const service = new AgentService(prisma as never, {} as never, {} as never, {} as never);
+    return { service, findMany };
+  }
+  const agent = { sub: "agent-a", organizationId: "org-1", permissions: [] as string[], roles: [] as string[] } as never;
+  const superAdmin = { sub: "admin", organizationId: "org-1", permissions: [Permission.CONVERSATION_VIEW_ALL], roles: [SystemRole.SUPER_ADMIN] } as never;
+
+  it("matches customer name/email/phone, the lead, and message text", () => {
+    const { service } = create();
+    const where = service.conversationSearchWhere("budi")!;
+    const text = JSON.stringify(where);
+    for (const field of ["name", "email", "phone", "content"]) expect(text).toContain(`"${field}":{"contains":"budi"}`);
+    expect(text).toContain('"leads"');
+    expect(text).toContain('"isInternal":false');
+  });
+
+  it("returns no filter for a blank term and caps very long terms", () => {
+    const { service } = create();
+    expect(service.conversationSearchWhere("   ")).toBeUndefined();
+    expect(service.conversationSearchWhere(undefined)).toBeUndefined();
+    expect(JSON.stringify(service.conversationSearchWhere("x".repeat(500)))).toContain(`"contains":"${"x".repeat(100)}"`);
+  });
+
+  it("ANDs the search into the agent's own scope instead of replacing it", async () => {
+    const { service, findMany } = create();
+    await service.myConversations(agent, undefined, "budi");
+    const where = findMany.mock.calls[0]?.[0].where;
+    expect(where.organizationId).toBe("org-1");
+    expect(where.OR).toEqual([{ assignedAgentId: "agent-a" }, { participants: { some: { userId: "agent-a", participantType: "AGENT" } } }]);
+    expect(where.AND).toHaveLength(1);
+  });
+
+  it("keeps the team scope on the queue (view_team) when searching", async () => {
+    const { service, findMany } = create();
+    await service.queue(agent, "budi");
+    const where = findMany.mock.calls[0]?.[0].where;
+    expect(where.assignedTeamId).toEqual({ in: ["team-1"] });
+    expect(where.AND).toHaveLength(1);
+  });
+
+  it("does not add AND when there is no query, and the all-chats list stays org-scoped", async () => {
+    const { service, findMany } = create();
+    await service.myConversations(agent);
+    expect(findMany.mock.calls[0]?.[0].where.AND).toBeUndefined();
+    await service.allConversations(superAdmin, "0812");
+    expect(findMany.mock.calls[1]?.[0].where).toMatchObject({ organizationId: "org-1" });
+    expect(findMany.mock.calls[1]?.[0].where.AND).toHaveLength(1);
+  });
+});

@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
 import { AgentAvailability, ConversationStatus, Permission, SystemRole, type JwtAccessPayload } from "@solidchat/shared";
+import type { Prisma } from "@solidchat/database";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeEmitterService } from "../realtime/realtime-emitter.service";
 import { PresenceService } from "../common/presence/presence.service";
@@ -9,6 +10,9 @@ import { CrmProviderFactory } from "../leads/crm-provider.factory";
 
 // Mirrors AgentProfile.maxConcurrentChats' own column default (packages/database/prisma/schema.prisma) — used when an agent has never set a status and so has no AgentProfile row yet.
 const DEFAULT_MAX_CONCURRENT_CHATS = 5;
+
+/** Longest inbox search term the API will use (SC-049). */
+export const INBOX_SEARCH_MAX_LENGTH = 100;
 
 @Injectable()
 export class AgentService {
@@ -47,7 +51,27 @@ export class AgentService {
     return memberships.map((m) => m.teamId);
   }
 
-  async queue(user: JwtAccessPayload) {
+  /**
+   * Inbox search (SC-049): matches the customer's name / email / phone (customer record or the
+   * pre-chat lead) or any visible message text. The result is ANDed into each list's own
+   * permission scope, so a search can never widen what an agent is allowed to see.
+   */
+  conversationSearchWhere(q?: string): Prisma.ConversationWhereInput | undefined {
+    const term = q?.trim().slice(0, INBOX_SEARCH_MAX_LENGTH);
+    if (!term) return undefined;
+    const contact: Prisma.CustomerWhereInput = {
+      OR: [{ name: { contains: term } }, { email: { contains: term } }, { phone: { contains: term } }],
+    };
+    return {
+      OR: [
+        { customer: { is: contact } },
+        { leads: { some: { OR: [{ name: { contains: term } }, { email: { contains: term } }, { phone: { contains: term } }] } } },
+        { messages: { some: { deletedAt: null, isInternal: false, content: { contains: term } } } },
+      ],
+    };
+  }
+
+  async queue(user: JwtAccessPayload, q?: string) {
     const canViewAll = user.permissions.includes(Permission.CONVERSATION_VIEW_ALL);
     const teamIds = canViewAll ? undefined : await this.myTeamIds(user.sub);
     return this.prisma.conversation.findMany({
@@ -57,6 +81,7 @@ export class AgentService {
         status: { in: [ConversationStatus.AI_ACTIVE, ConversationStatus.QUEUED, ConversationStatus.WAITING_AGENT, ConversationStatus.RESOLVED] },
         OR: [{ firstMessageAt: { not: null } }, { leads: { some: {} } }],
         ...(teamIds ? { assignedTeamId: { in: teamIds } } : {}),
+        ...this.searchClause(q),
       },
       orderBy: [{ lastMessageAt: "desc" }, { createdAt: "desc" }],
       include: this.conversationListInclude(user.sub),
@@ -122,12 +147,18 @@ export class AgentService {
    * assigned to — even if since transferred to someone else — so their history stays put instead
    * of disappearing the instant another agent takes over.
    */
-  async myConversations(user: JwtAccessPayload, status?: string) {
+  private searchClause(q?: string): { AND?: Prisma.ConversationWhereInput[] } {
+    const search = this.conversationSearchWhere(q);
+    return search ? { AND: [search] } : {};
+  }
+
+  async myConversations(user: JwtAccessPayload, status?: string, q?: string) {
     return this.prisma.conversation.findMany({
       where: {
         organizationId: user.organizationId,
         OR: [{ assignedAgentId: user.sub }, { participants: { some: { userId: user.sub, participantType: "AGENT" } } }],
         status: status || undefined,
+        ...this.searchClause(q),
       },
       orderBy: { lastMessageAt: "desc" },
       include: this.conversationListInclude(user.sub),
@@ -138,13 +169,13 @@ export class AgentService {
    * Superadmin inbox view: every conversation in the organization, including
    * completed and closed conversations, rather than only the agent's history.
    */
-  async allConversations(user: JwtAccessPayload) {
+  async allConversations(user: JwtAccessPayload, q?: string) {
     if (!user.roles.includes(SystemRole.SUPER_ADMIN)) {
       throw new ForbiddenApiException("Hanya Superadmin yang dapat melihat seluruh conversation.");
     }
 
     return this.prisma.conversation.findMany({
-      where: { organizationId: user.organizationId },
+      where: { organizationId: user.organizationId, ...this.searchClause(q) },
       orderBy: [{ lastMessageAt: "desc" }, { createdAt: "desc" }],
       include: this.conversationListInclude(user.sub),
     });
@@ -219,7 +250,7 @@ export class AgentService {
    * from the live queue so agents can review missed opportunities without mixing them into work
    * that can still be accepted.
    */
-  async closedByVisitorWithoutAgentReply(user: JwtAccessPayload) {
+  async closedByVisitorWithoutAgentReply(user: JwtAccessPayload, q?: string) {
     const canViewAll = user.permissions.includes(Permission.CONVERSATION_VIEW_ALL);
     const teamIds = canViewAll ? undefined : await this.myTeamIds(user.sub);
     return this.prisma.conversation.findMany({
@@ -229,6 +260,7 @@ export class AgentService {
         events: { some: { type: "conversation.closed", actorType: "VISITOR" } },
         messages: { none: { deletedAt: null, isInternal: false, senderType: "AGENT" } },
         ...(teamIds ? { assignedTeamId: { in: teamIds } } : {}),
+        ...this.searchClause(q),
       },
       orderBy: [{ closedAt: "desc" }, { lastMessageAt: "desc" }, { createdAt: "desc" }],
       include: this.conversationListInclude(user.sub),
