@@ -8,6 +8,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma/prisma.service";
+import { createSwaggerBasicAuth, isSwaggerEnabled } from "./common/security/swagger";
 
 function parseOrigin(value: string): { origin: string; host: string; hostname: string } | null {
   try {
@@ -131,14 +132,30 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("SolidChat AI API")
-    .setDescription("Live chat customer service API for PT Solid Gold Berjangka")
-    .setVersion("1.0")
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/docs", app, document);
+  // SC-079a: the API map (incl. admin endpoints) must not be public in production.
+  // Opt in with ENABLE_SWAGGER=true; optionally protect with SWAGGER_USER / SWAGGER_PASSWORD.
+  const swaggerEnv = {
+    NODE_ENV: config.get<string>("NODE_ENV"),
+    ENABLE_SWAGGER: config.get<string>("ENABLE_SWAGGER"),
+    SWAGGER_USER: config.get<string>("SWAGGER_USER"),
+    SWAGGER_PASSWORD: config.get<string>("SWAGGER_PASSWORD"),
+  };
+  if (isSwaggerEnabled(swaggerEnv)) {
+    const swaggerAuth = createSwaggerBasicAuth(swaggerEnv);
+    if (swaggerAuth) {
+      app.use(["/api/docs", "/api/docs-json", "/api/docs-yaml"], swaggerAuth);
+    } else if (isProduction) {
+      console.warn("Swagger is enabled in production without SWAGGER_USER/SWAGGER_PASSWORD.");
+    }
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle("SolidChat AI API")
+      .setDescription("Live chat customer service API for PT Solid Gold Berjangka")
+      .setVersion("1.0")
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup("api/docs", app, document);
+  }
 
   const port = config.get<number>("API_PORT") ?? 4000;
   await app.listen(port, process.env.API_BIND_HOST ?? "0.0.0.0");

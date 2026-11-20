@@ -32,6 +32,10 @@ const envSchema = z.object({
   API_URL: z.string().default("http://localhost:4000"),
   WIDGET_URL: z.string().default("http://localhost:3001"),
   OFFICIAL_KNOWLEDGE_SOURCE_HOSTS: z.string().default("sg-berjangka.com"),
+  // Swagger (/api/docs). Unset => enabled outside production, disabled in production.
+  ENABLE_SWAGGER: z.enum(["true", "false"]).optional(),
+  SWAGGER_USER: z.string().optional(),
+  SWAGGER_PASSWORD: z.string().optional(),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 

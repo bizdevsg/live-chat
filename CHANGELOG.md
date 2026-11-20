@@ -3,7 +3,14 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Added
+- Menambahkan `apps/api/src/common/security/swagger.spec.ts`.
+- Menambahkan `apps/api/src/common/security/swagger.ts`.
+
 ### Changed
+- Memperbarui `.env.example`.
+- Memperbarui `apps/api/src/config/env.validation.ts`.
+- Memperbarui `apps/api/src/main.ts`.
 - Memperbarui `package.json`.
 
 ## [0.29.18] - 2026-11-18
