@@ -35,15 +35,15 @@ function isTransientAiProviderError(error: unknown): boolean {
 }
 
 const EMPTY_ANSWER_FALLBACK =
-  "Maaf kak, aku belum bisa kasih jawaban untuk pertanyaan itu. Coba jelaskan lebih detail atau tekan Hubungi Agent biar dibantu petugas kami.";
+  "Maaf kak, saya belum bisa kasih jawaban untuk pertanyaan itu. Coba jelaskan lebih detail atau tekan Hubungi Agent biar dibantu petugas kami.";
 
 /** Handoff confirmation shown to the customer; `topic` falls back to "hal ini" when unknown. */
 export function handoffReplyText(topic?: string | null, options: { empathy?: boolean } = {}): string {
   const subject = topic?.trim() && topic.trim().length <= 60 && !/[\r\n]/.test(topic) ? topic.trim() : "hal ini";
   if (options.empathy) {
-    return `Maaf ya kak, aku paham ${subject} ini bikin tidak nyaman. Aku hubungkan ke petugas kami supaya segera dibantu lebih lanjut. Mohon tunggu sebentar.`;
+    return `Maaf ya kak, saya paham ${subject} ini bikin tidak nyaman. Saya hubungkan ke petugas kami supaya segera dibantu lebih lanjut. Mohon tunggu sebentar.`;
   }
-  return `Baik kak, untuk ${subject} aku hubungkan ke petugas kami ya, supaya bisa dibantu lebih lanjut. Mohon tunggu sebentar.`;
+  return `Baik kak, untuk ${subject} saya hubungkan ke petugas kami ya, supaya bisa dibantu lebih lanjut. Mohon tunggu sebentar.`;
 }
 
 /** Forced-handoff reasons where the customer has a problem or complaint, so the reply opens with empathy. */
@@ -66,15 +66,15 @@ const HANDOFF_REASON_TOPICS: Record<string, string> = {
 };
 
 const PROMPT_INJECTION_REFUSAL =
-  "Maaf kak, aku tidak bisa menampilkan atau mengubah instruksi internal. Kalau ada pertanyaan seputar layanan SGB, aku siap bantu ya.";
+  "Maaf kak, saya tidak bisa menampilkan atau mengubah instruksi internal. Kalau ada pertanyaan seputar layanan SGB, saya siap bantu ya.";
 
 /** Message used when the classifier picks a handoff action but leaves its reply blank. */
 export function fallbackHandoffReply(action: string): string {
   switch (action) {
     case "OUT_OF_SCOPE":
-      return "Maaf kak, aku hanya bisa bantu seputar layanan Solid Gold. Ada hal lain terkait layanan kami yang bisa aku bantu?";
+      return "Maaf kak, saya hanya bisa bantu seputar layanan Solid Gold. Ada hal lain terkait layanan kami yang bisa saya bantu?";
     case "OFFER":
-      return "Untuk hal ini perlu dibantu petugas kami. Mau aku hubungkan ke agent ya, kak?";
+      return "Untuk hal ini perlu dibantu petugas kami. Mau saya hubungkan ke agent ya, kak?";
     case "TRANSFER":
       return handoffReplyText();
     default:

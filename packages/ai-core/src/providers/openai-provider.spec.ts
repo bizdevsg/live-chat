@@ -120,11 +120,15 @@ describe("OpenAiProvider", () => {
   it("rejects draft answers that the grounding review marks as unsupported by the knowledge base", async () => {
     const provider = createProvider();
     const respondSpy = jest.spyOn(provider as any, "respond");
+    // First pass is rejected; the revision pass is rejected again, so the customer gets the fallback.
+    const rejectedDraft = '{"answer":"Minimal deposit Rp100 juta dan prosesnya instan.","confidence":0.86,"handoffRequired":false}';
+    const rejectedReview =
+      '{"fabricatedClaims":["Minimal deposit Rp100 juta","prosesnya instan"],"grounded":false,"revisedAnswer":"","confidence":0.2,"handoffRequired":true}';
     respondSpy
-      .mockResolvedValueOnce('{"answer":"Minimal deposit Rp100 juta dan prosesnya instan.","confidence":0.86,"handoffRequired":false}')
-      .mockResolvedValueOnce(
-        '{"fabricatedClaims":["Minimal deposit Rp100 juta","prosesnya instan"],"grounded":false,"revisedAnswer":"Informasi detail minimal deposit belum tersedia secara jelas. Saya akan menghubungkan Anda dengan petugas kami.","confidence":0.2,"handoffRequired":true}',
-      );
+      .mockResolvedValueOnce(rejectedDraft)
+      .mockResolvedValueOnce(rejectedReview)
+      .mockResolvedValueOnce(rejectedDraft)
+      .mockResolvedValueOnce(rejectedReview);
 
     const result = await provider.generateAnswer({
       ...baseInput,
@@ -145,8 +149,8 @@ describe("OpenAiProvider", () => {
     expect(result.handoffRequired).toBe(true);
     expect(result.handoffReason).toBe("KNOWLEDGE_INSUFFICIENT");
     expect(result.answer).toContain("petugas");
-    // Draft + grounding only; a factual amount lookup does not need a calculation reviewer.
-    expect(respondSpy).toHaveBeenCalledTimes(2);
+    // Draft + grounding, twice (the revision pass); a factual amount lookup needs no calculation reviewer.
+    expect(respondSpy).toHaveBeenCalledTimes(4);
   });
 
   it("keeps the draft when the grounding review says grounded=false but names no fabricated claim", async () => {
@@ -217,8 +221,11 @@ describe("OpenAiProvider", () => {
     respondSpy
       .mockResolvedValueOnce('{"answer":"P/L dihitung dari Contract Size 100 x selisih harga 10, jadi hasilnya 1000.","confidence":0.88,"handoffRequired":false}')
       .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["n Lot"],"expression":"100 * 2 * 10","statedResult":"1000","verifiedResult":"2000","revisedAnswer":"Perhitungannya mengikuti rumus pada KB: Contract Size 100 x 2 lot x selisih harga 10 = 2000. Jadi estimasi P/L-nya 2000."}',
+        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["n Lot"],"expression":"100 * 2 * 10","statedResult":"1000","verifiedResult":"2000"}',
       )
+      // Revision pass: re-drafted with the omitted lot factor, then verified and grounded.
+      .mockResolvedValueOnce('{"answer":"Contract Size 100 x 2 lot x selisih harga 10 = 2000. Jadi estimasi P/L-nya 2000.","confidence":0.88,"handoffRequired":false}')
+      .mockResolvedValueOnce('{"calculationNeeded":true,"calculationValid":true,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":[],"expression":"100 * 2 * 10","statedResult":"2000","verifiedResult":"2000"}')
       .mockResolvedValueOnce('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.88,"handoffRequired":false}');
 
     const result = await provider.generateAnswer({
@@ -239,8 +246,8 @@ describe("OpenAiProvider", () => {
 
     expect(result.handoffRequired).toBe(false);
     expect(result.answer).toContain("2000");
-    // The calculation reviewer returns a corrected answer before grounding needs another call.
-    expect(respondSpy).toHaveBeenCalledTimes(2);
+    // draft + invalid calc review, then the revision pass: draft + calc review + grounding.
+    expect(respondSpy).toHaveBeenCalledTimes(5);
   });
 
   it("refuses to return a numeric P/L result when required inputs are missing", async () => {
@@ -249,9 +256,13 @@ describe("OpenAiProvider", () => {
       .spyOn(provider as any, "respond")
       .mockResolvedValueOnce('{"answer":"P/L Anda kemungkinan sekitar 1000.","confidence":0.82,"handoffRequired":false}')
       .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":"","revisedAnswer":"Untuk menghitung P/L secara akurat, saya masih memerlukan nilai n Lot. Tanpa nilai itu saya tidak bisa memberikan hasil akhir numerik."}',
+        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":""}',
       )
-      .mockResolvedValueOnce('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.82,"handoffRequired":false}');
+      // Revision pass: still cannot be computed without n Lot, so the customer is asked for it.
+      .mockResolvedValueOnce('{"answer":"P/L Anda kemungkinan sekitar 1000.","confidence":0.82,"handoffRequired":false}')
+      .mockResolvedValueOnce(
+        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":""}',
+      );
 
     const result = await provider.generateAnswer({
       ...baseInput,
@@ -280,8 +291,11 @@ describe("OpenAiProvider", () => {
       .spyOn(provider as any, "respond")
       .mockResolvedValueOnce('{"answer":"Dana Anda akan bertambah sebesar 800 dolar.","confidence":0.88,"handoffRequired":false}')
       .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["konversi USD ke IDR"],"expression":"800 * 10000","statedResult":"800","verifiedResult":"8000000","revisedAnswer":"Dengan fixed rate 1 USD = IDR 10.000, top-up USD 800 setara dengan IDR 8.000.000."}',
+        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["konversi USD ke IDR"],"expression":"800 * 10000","statedResult":"800","verifiedResult":"8000000"}',
       )
+      // Revision pass: re-drafted using the fixed rate, verified, grounded.
+      .mockResolvedValueOnce('{"answer":"Dengan fixed rate 1 USD = IDR 10.000, top-up USD 800 setara dengan IDR 8.000.000.","confidence":0.88,"handoffRequired":false}')
+      .mockResolvedValueOnce('{"calculationNeeded":true,"calculationValid":true,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":[],"expression":"800 * 10000","statedResult":"8000000","verifiedResult":"8000000"}')
       .mockResolvedValueOnce('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.88,"handoffRequired":false}');
 
     const result = await provider.generateAnswer({
@@ -310,8 +324,11 @@ describe("OpenAiProvider", () => {
       .spyOn(provider as any, "respond")
       .mockResolvedValueOnce('{"answer":"Untuk top-up USD 200, silakan pastikan nominalnya sesuai ketentuan.","confidence":0.88,"handoffRequired":false}')
       .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["perbandingan dengan minimum top-up"],"expression":"200 - 500","statedResult":"","verifiedResult":"-300","revisedAnswer":"Top-up USD 200 belum memenuhi minimum top-up USD 500."}',
+        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":["perbandingan dengan minimum top-up"],"expression":"200 - 500","statedResult":"","verifiedResult":"-300"}',
       )
+      // Revision pass: compares with the documented minimum, verified, grounded.
+      .mockResolvedValueOnce('{"answer":"Top-up USD 200 belum memenuhi minimum top-up USD 500.","confidence":0.88,"handoffRequired":false}')
+      .mockResolvedValueOnce('{"calculationNeeded":true,"calculationValid":true,"assumptionsDetected":false,"missingInputs":[],"omittedFactors":[],"expression":"200 - 500","statedResult":"","verifiedResult":"-300"}')
       .mockResolvedValueOnce('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.88,"handoffRequired":false}');
 
     const result = await provider.generateAnswer({

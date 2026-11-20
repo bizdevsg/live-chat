@@ -4,6 +4,24 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `packages/ai-core/src/voice.spec.ts`.
+- Menambahkan `packages/ai-core/src/voice.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/ai/ai-orchestrator-handoff.spec.ts`.
+- Memperbarui `apps/api/src/ai/ai-orchestrator.service.ts`.
+- Memperbarui `apps/api/src/ai/handoff-promise.spec.ts`.
+- Memperbarui `apps/api/src/conversations/conversations.service.spec.ts`.
+- Memperbarui `apps/api/src/conversations/conversations.service.ts`.
+- Memperbarui `package.json`.
+- Memperbarui `packages/ai-core/src/index.ts`.
+- Memperbarui `packages/ai-core/src/providers/mock-provider.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.spec.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
+- Memperbarui `packages/ai-core/src/providers/small-talk.ts`.
+
+## [0.30.3] - 2026-11-20
+### Added
 - Menambahkan `packages/ai-core/src/profit-guarantee.spec.ts`.
 - Menambahkan `packages/ai-core/src/profit-guarantee.ts`.
 
@@ -1779,7 +1797,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...HEAD
+[0.30.3]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...v0.30.3
 [0.30.2]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...v0.30.0

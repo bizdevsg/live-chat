@@ -1,3 +1,4 @@
+import { normalizeAiVoice, VOICE_PROMPT_RULE } from "../voice";
 import { asksForProfitGuarantee, PROFIT_GUARANTEE_PROMPT_RULE, PROFIT_GUARANTEE_REVIEW_RULE, profitGuaranteeAnswer } from "../profit-guarantee";
 import OpenAI from "openai";
 import {
@@ -141,7 +142,7 @@ function noAnswerFallback(language: string, message = ""): string {
   const topic = topicFromMessage(message);
   return language.trim().toLowerCase().startsWith("en")
     ? `I’m sorry, information about ${topic ?? "what you asked"} is not available to me at the moment. Would you like me to connect you with our team for further assistance?`
-    : `Maaf kak, info tentang ${topic ?? "yang kakak tanyakan"} belum tersedia buat aku saat ini. Mau aku hubungkan ke petugas kami supaya dibantu lebih lanjut?`;
+    : `Maaf kak, info tentang ${topic ?? "yang kakak tanyakan"} belum tersedia buat saya saat ini. Mau saya hubungkan ke petugas kami supaya dibantu lebih lanjut?`;
 }
 
 /**
@@ -667,6 +668,7 @@ export class OpenAiProvider implements AiProvider {
       "Customer baru saja menyapa. Balas sapaan itu sesuai aturan sapaan di atas, hangat dan ramah, maksimal 2 kalimat.",
       input.customerName?.trim() ? `Nama customer yang terverifikasi: ${input.customerName.trim()}. Gunakan hanya bila natural dalam sapaan.` : "",
       "WAJIB BERVARIASI: susun kalimat yang terasa segar dan berbeda setiap kali — jangan memakai pola kalimat yang itu-itu saja. Boleh santai tapi tetap sopan dan profesional.",
+      VOICE_PROMPT_RULE,
       "DILARANG KERAS menyebutkan fakta apa pun tentang produk, jenis akun, biaya, angka, promo, legalitas, atau layanan — sapaan ini murni basa-basi pembuka. Cukup tawarkan bantuan secara umum tanpa merinci apa pun.",
       "Jangan mengarang nama orang, jangan menanyakan data pribadi, jangan menjanjikan apa pun.",
        responseLanguageInstruction(input.message, input.language),
@@ -703,6 +705,7 @@ export class OpenAiProvider implements AiProvider {
       "Customer menanyakan sesuatu yang informasinya BELUM tersedia untuk Anda. Ikuti aturan fallback/eskalasi di atas: akui dengan jujur bahwa infonya belum ada, lalu arahkan ke tim resmi. Maksimal 2 kalimat.",
       input.customerName?.trim() ? `Nama customer yang terverifikasi: ${input.customerName.trim()}. Gunakan hanya bila natural dalam sapaan.` : "",
       "WAJIB BERVARIASI: susun kalimatnya berbeda-beda setiap kali, jangan memakai kalimat baku yang sama terus.",
+      VOICE_PROMPT_RULE,
       "DILARANG KERAS menebak, memperkirakan, atau menyebutkan fakta/angka/nama produk apa pun — Anda memang tidak tahu jawabannya, jadi jangan mengisi kekosongan itu dengan pengetahuan umum.",
       "Jangan menyebut kata 'dokumen', 'artikel', 'knowledge base', atau 'sistem' — cukup katakan informasinya belum tersedia.",
       responseLanguageInstruction(input.message, input.language),
@@ -723,6 +726,11 @@ export class OpenAiProvider implements AiProvider {
   }
 
   async generateAnswer(input: AnswerInput, revisionInstruction?: string): Promise<AnswerResult> {
+    const result = await this.generateAnswerDraft(input, revisionInstruction);
+    return { ...result, answer: normalizeAiVoice(result.answer) };
+  }
+
+  private async generateAnswerDraft(input: AnswerInput, revisionInstruction?: string): Promise<AnswerResult> {
     // A greeting needs no knowledge base lookup at all — checked before evidence is considered,
     // because retrieval now returns its closest semantic matches for ANY query including "Hallo",
     // and stuffing 20+ unrelated trading chunks behind a bare greeting is what produced garbled
@@ -791,6 +799,7 @@ export class OpenAiProvider implements AiProvider {
        "Untuk pertanyaan perhitungan matematika seperti P/L, margin, nilai kontrak, lot, atau harga, WAJIB ikuti rumus yang tertulis pada dokumen referensi apa adanya. Jangan mengubah rumus, jangan menghilangkan faktor, dan jangan mengasumsikan angka yang tidak diberikan customer atau dokumen.",
       "Jika rumus melibatkan Contract Size dan n Lot, WAJIB hitung penuh Contract Size × n Lot sebagai bagian dari perhitungan akhir. Jika ada nilai yang belum diberikan, katakan nilai mana yang masih dibutuhkan dan jangan berikan hasil akhir numerik.",
       "ATURAN KOMISI DAN BIAYA: (1) Setiap kali menyebut komisi, fee, atau biaya transaksi, WAJIB sertakan PPN (atau pajak lain) bila dokumen referensi menyebutkannya untuk biaya itu, lengkap dengan persentasenya; jangan menyajikan komisi tanpa PPN kalau referensi menyebut PPN. (2) Pertanyaan tentang tarif ('berapa komisi/biaya per lot') dijawab dengan tarif yang tertulis di referensi — JANGAN menolak dan JANGAN meminta jumlah lot atau jumlah malam menginap. Minta jumlah lot/malam HANYA kalau customer meminta TOTAL biaya atau perhitungan untuk transaksi tertentu. (3) Kalau referensi membedakan tarif per jenis akun dan customer belum menyebut jenis akunnya (atau referensi menyuruh memilih jenis akun dulu), sebutkan tarif tiap jenis akun yang tertulis di referensi lalu tanyakan jenis akun yang dipakai atau dipertimbangkan. (4) Kalau customer menyebut beberapa instrumen sekaligus (misalnya emas dan forex), jawab semuanya; untuk instrumen yang tarifnya tidak tertulis di referensi, katakan terus terang bagian itu belum tersedia daripada mengarang.",
+      VOICE_PROMPT_RULE,
       "Format teks yang didukung dan akan ditampilkan rapi ke customer: **tebal** untuk penekanan, serta list dengan '- ' (bullet) atau '1. ' (bernomor) untuk langkah-langkah/beberapa poin. Pakai list HANYA saat memang ada beberapa poin/langkah berurutan — jangan dipaksakan untuk jawaban satu kalimat.",
       "Jika dokumen referensi tidak cukup, katakan secara jujur bahwa informasinya belum tersedia dan arahkan ke petugas manusia — tanpa menyebut kata 'dokumen' atau 'artikel'.",
       "Jangan pernah menjanjikan profit, memberi rekomendasi buy atau sell personal, atau meminta OTP, PIN, atau password.",
@@ -918,7 +927,7 @@ export class OpenAiProvider implements AiProvider {
         return {
           answer: english
             ? `I couldn't work out an exact figure yet. Could you tell me ${missing.length > 0 ? missing.join(", ") : "the amounts to use (for example lots and number of nights)"}?`
-            : `Maaf kak, aku belum bisa menghitungnya dengan pas. Boleh kakak sebutkan ${missing.length > 0 ? missing.join(", ") : "angka yang dipakai (misalnya jumlah lot dan jumlah malam menginap)"}?`,
+            : `Maaf kak, saya belum bisa menghitungnya dengan pas. Boleh kakak sebutkan ${missing.length > 0 ? missing.join(", ") : "angka yang dipakai (misalnya jumlah lot dan jumlah malam menginap)"}?`,
           confidence: Math.min(draft.confidence, 0.6),
           intent: input.intent,
           handoffRequired: false,

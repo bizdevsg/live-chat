@@ -721,7 +721,7 @@ export class ConversationsService {
       select: { userId: true },
     });
     if (!onlineAgent) {
-      const offlineNotice = "Maaf kak, saat ini belum ada agent yang online. Aku tetap siap bantu pertanyaan lainnya ya.";
+      const offlineNotice = "Maaf kak, saat ini belum ada agent yang online. Saya tetap siap bantu pertanyaan lainnya ya.";
       // Don't repeat the identical notice if it is already the latest system message.
       const lastSystemMessage = await this.prisma.message.findFirst({
         where: { conversationId, deletedAt: null, senderType: SenderType.SYSTEM },

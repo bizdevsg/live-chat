@@ -305,7 +305,7 @@ describe("ConversationsService.requestAgent (agents handle up to 5 concurrent ch
       expect.objectContaining({
         conversationId: "conv-1",
         senderType: "SYSTEM",
-        content: "Maaf kak, saat ini belum ada agent yang online. Aku tetap siap bantu pertanyaan lainnya ya.",
+        content: "Maaf kak, saat ini belum ada agent yang online. Saya tetap siap bantu pertanyaan lainnya ya.",
       }),
     );
     expect(prisma.conversation.update).not.toHaveBeenCalled();
