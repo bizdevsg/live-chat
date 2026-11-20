@@ -274,7 +274,7 @@ export default function AiRunsPage() {
                 detail: "Proporsi run berstatus sukses pada halaman yang sedang ditampilkan.",
               },
               {
-                label: "Handoff",
+                label: "AI menyarankan handoff",
                 value: handoffRate != null ? `${Math.round(handoffRate * 100)}%` : "-",
                 tone: handoffRate != null && handoffRate > 0.3 ? "warn" : undefined,
                 detail: "Proporsi run yang memicu eskalasi ke agent manusia.",

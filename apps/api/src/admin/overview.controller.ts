@@ -10,6 +10,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AuditLogService } from "../common/audit/audit-log.service";
 import { CreateIntegrationDto, UpdateIntegrationDto } from "./dto/admin.dto";
 import { RealtimeEmitterService } from "../realtime/realtime-emitter.service";
+import { countHandoffs } from "../analytics/handoff-metric";
 
 @ApiTags("admin-overview")
 @UseGuards(PermissionsGuard)
@@ -46,7 +47,7 @@ export class OverviewController {
       }),
       this.prisma.conversation.count({ where: { organizationId: user.organizationId, status: { in: [ConversationStatus.QUEUED, ConversationStatus.WAITING_AGENT] } } }),
       this.prisma.conversation.count({ where: { organizationId: user.organizationId, status: ConversationStatus.RESOLVED, handlerType: "AI" } }),
-      this.prisma.conversation.count({ where: { organizationId: user.organizationId, handoffReason: { not: null }, createdAt: { gte: startOfDay } } }),
+      countHandoffs(this.prisma, { organizationId: user.organizationId, from: startOfDay, to: new Date() }),
       this.prisma.conversation.count({ where: { organizationId: user.organizationId, status: { notIn: [ConversationStatus.RESOLVED, ConversationStatus.CLOSED] } } }),
       this.prisma.ticket.count({ where: { organizationId: user.organizationId, status: { in: ["OPEN", "IN_PROGRESS"] } } }),
       this.prisma.agentProfile.findMany({

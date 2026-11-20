@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/analytics/handoff-metric.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/admin/overview.controller.ts`.
+- Memperbarui `apps/api/src/analytics/analytics.service.spec.ts`.
+- Memperbarui `apps/api/src/analytics/analytics.service.ts`.
+- Memperbarui `apps/dashboard/src/app/(dashboard)/ai/runs/page.tsx`.
+- Memperbarui `apps/dashboard/src/app/(dashboard)/analytics/page.tsx`.
+- Memperbarui `package.json`.
+
+## [0.29.26] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/analytics/analytics.service.spec.ts`.
 - Menambahkan `apps/api/src/conversations/conversations.agent-load.spec.ts`.
 - Menambahkan `packages/database/prisma/migrations/20261120120000_recompute_agent_active_chat_count/migration.sql`.
@@ -1719,7 +1731,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.25...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...HEAD
+[0.29.26]: https://github.com/bizdevsg/live-chat/compare/v0.29.25...v0.29.26
 [0.29.25]: https://github.com/bizdevsg/live-chat/compare/v0.29.24...v0.29.25
 [0.29.24]: https://github.com/bizdevsg/live-chat/compare/v0.29.23...v0.29.24
 [0.29.23]: https://github.com/bizdevsg/live-chat/compare/v0.29.22...v0.29.23

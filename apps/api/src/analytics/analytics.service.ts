@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { countHandoffs } from "./handoff-metric";
 
 export interface AnalyticsFilter {
   organizationId: string;
@@ -25,7 +26,7 @@ export class AnalyticsService {
     const [total, aiHandled, handoff, resolved, tickets, leads] = await Promise.all([
       this.prisma.conversation.count({ where }),
       this.prisma.conversation.count({ where: { ...where, handlerType: "AI" } }),
-      this.prisma.conversation.count({ where: { ...where, handoffReason: { not: null } } }),
+      countHandoffs(this.prisma, { organizationId: filter.organizationId, siteId: filter.siteId, from: createdAt.gte, to: createdAt.lte }),
       this.prisma.conversation.count({ where: { ...where, status: "RESOLVED" } }),
       this.prisma.ticket.count({ where: { organizationId: filter.organizationId, createdAt } }),
       this.prisma.lead.count({ where: { organizationId: filter.organizationId, createdAt } }),
@@ -34,7 +35,9 @@ export class AnalyticsService {
     return {
       totalConversations: total,
       aiContainmentRate: total > 0 ? aiHandled / total : 0,
-      handoffRate: total > 0 ? handoff / total : 0,
+      // Same definition and window as the admin overview card (handoff.requested events in range).
+      handoffCount: handoff,
+      handoffRate: total > 0 ? Math.min(1, handoff / total) : 0,
       resolvedRate: total > 0 ? resolved / total : 0,
       ticketCount: tickets,
       leadCount: leads,
@@ -93,7 +96,9 @@ export class AnalyticsService {
     });
     const avgConfidence = runs.length > 0 ? runs.reduce((sum, r) => sum + (r.confidence ?? 0), 0) / runs.length : 0;
     const avgLatencyMs = runs.length > 0 ? runs.reduce((sum, r) => sum + (r.latencyMs ?? 0), 0) / runs.length : 0;
-    return { totalAnswers: runs.length, avgConfidence, avgLatencyMs, handoffCount: runs.filter((r) => r.handoffRequired).length };
+    const aiSuggestedHandoffCount = runs.filter((r) => r.handoffRequired).length;
+    // `handoffCount` is kept for older clients; it counts what the AI suggested, not real handoffs.
+    return { totalAnswers: runs.length, avgConfidence, avgLatencyMs, aiSuggestedHandoffCount, handoffCount: aiSuggestedHandoffCount };
   }
 
   async topIntents(filter: AnalyticsFilter) {
