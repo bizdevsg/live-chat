@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `packages/ai-core/src/golden/uat-golden.spec.ts`.
+- Menambahkan `packages/ai-core/src/golden/uat-golden.ts`.
+
+### Changed
+- Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
+
+## [0.29.20] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/auth/auth-cookies.util.spec.ts`.
 
 ### Changed
@@ -1643,7 +1651,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.19...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.20...HEAD
+[0.29.20]: https://github.com/bizdevsg/live-chat/compare/v0.29.19...v0.29.20
 [0.29.19]: https://github.com/bizdevsg/live-chat/compare/v0.29.18...v0.29.19
 [0.29.18]: https://github.com/bizdevsg/live-chat/compare/v0.29.17...v0.29.18
 [0.29.17]: https://github.com/bizdevsg/live-chat/compare/v0.29.16...v0.29.17

@@ -152,10 +152,15 @@ function formatHistoryForPrompt(history: ChatTurn[]): string {
   return history.slice(-8).map((turn) => `${turn.senderType}: ${turn.content}`).join("\n");
 }
 
-/** Only pay for a calculation reviewer when the turn actually asks the model to derive a value. */
-function needsCalculationReview(message: string, draftAnswer: string): boolean {
+/**
+ * Only pay for a calculation reviewer when the turn actually asks the model to derive a value.
+ * A bare "lot" is NOT a calculation request: "komisi per lot untuk emas?" asks for a published
+ * rate (SC-029). Sending it to the calculation reviewer ends in "sebutkan jumlah lot dan
+ * malam menginap" and never states the commission.
+ */
+export function needsCalculationReview(message: string, draftAnswer: string): boolean {
   const calculationLanguage =
-    /(?:hitung|kalkulasi|perhitung|jadi\s+berapa|setara|konversi|kurs|rate|profit|loss|p\/?l|lot|contract\s+size|selisih|margin\s+yang\s+dibutuhkan)/i;
+    /(?:hitung|kalkulasi|perhitung|jadi\s+berapa|total\s+(?:biaya|komisi|fee)|setara|konversi|kurs|rate|profit|loss|p\/?l|contract\s+size|selisih|margin\s+yang\s+dibutuhkan)/i;
   const numericInput = /\d|(?:rp|idr|usd|\$)\s*\d/i.test(message);
   const numericOutput = /\d/.test(draftAnswer);
   return calculationLanguage.test(message) || (numericInput && numericOutput);
@@ -783,6 +788,7 @@ export class OpenAiProvider implements AiProvider {
        "Sebelum menyimpulkan, telaah SEMUA dokumen referensi yang diberikan sebagai satu set fakta. Jika jawaban membutuhkan lebih dari satu fakta—contohnya nominal USD, fixed rate USD-IDR, dan batas minimum IDR—gabungkan fakta-fakta eksplisit itu secara konsisten. Jangan membandingkan nominal dengan mata uang berbeda secara langsung. Jika rate konversi tidak tersedia di referensi, jangan menyatakan transaksi memenuhi atau tidak memenuhi batas minimum tersebut.",
        "Untuk pertanyaan perhitungan matematika seperti P/L, margin, nilai kontrak, lot, atau harga, WAJIB ikuti rumus yang tertulis pada dokumen referensi apa adanya. Jangan mengubah rumus, jangan menghilangkan faktor, dan jangan mengasumsikan angka yang tidak diberikan customer atau dokumen.",
       "Jika rumus melibatkan Contract Size dan n Lot, WAJIB hitung penuh Contract Size × n Lot sebagai bagian dari perhitungan akhir. Jika ada nilai yang belum diberikan, katakan nilai mana yang masih dibutuhkan dan jangan berikan hasil akhir numerik.",
+      "ATURAN KOMISI DAN BIAYA: (1) Setiap kali menyebut komisi, fee, atau biaya transaksi, WAJIB sertakan PPN (atau pajak lain) bila dokumen referensi menyebutkannya untuk biaya itu, lengkap dengan persentasenya; jangan menyajikan komisi tanpa PPN kalau referensi menyebut PPN. (2) Pertanyaan tentang tarif ('berapa komisi/biaya per lot') dijawab dengan tarif yang tertulis di referensi — JANGAN menolak dan JANGAN meminta jumlah lot atau jumlah malam menginap. Minta jumlah lot/malam HANYA kalau customer meminta TOTAL biaya atau perhitungan untuk transaksi tertentu. (3) Kalau referensi membedakan tarif per jenis akun dan customer belum menyebut jenis akunnya (atau referensi menyuruh memilih jenis akun dulu), sebutkan tarif tiap jenis akun yang tertulis di referensi lalu tanyakan jenis akun yang dipakai atau dipertimbangkan. (4) Kalau customer menyebut beberapa instrumen sekaligus (misalnya emas dan forex), jawab semuanya; untuk instrumen yang tarifnya tidak tertulis di referensi, katakan terus terang bagian itu belum tersedia daripada mengarang.",
       "Format teks yang didukung dan akan ditampilkan rapi ke customer: **tebal** untuk penekanan, serta list dengan '- ' (bullet) atau '1. ' (bernomor) untuk langkah-langkah/beberapa poin. Pakai list HANYA saat memang ada beberapa poin/langkah berurutan — jangan dipaksakan untuk jawaban satu kalimat.",
       "Jika dokumen referensi tidak cukup, katakan secara jujur bahwa informasinya belum tersedia dan arahkan ke petugas manusia — tanpa menyebut kata 'dokumen' atau 'artikel'.",
       "Jangan pernah menjanjikan profit, memberi rekomendasi buy atau sell personal, atau meminta OTP, PIN, atau password.",
