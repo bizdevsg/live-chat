@@ -348,6 +348,31 @@ export class ConversationsService {
     return enriched;
   }
 
+  /** Decrement that can never push the counter below zero (SC-053). */
+  private decrementAgentLoad(userId: string) {
+    return this.prisma.agentProfile.updateMany({
+      where: { userId, activeChatCount: { gt: 0 } },
+      data: { activeChatCount: { decrement: 1 } },
+    });
+  }
+
+  /**
+   * Re-derives an agent's activeChatCount from the conversations they actually hold. Called after
+   * every transition that can change it, so a missed or doubled increment/decrement heals itself
+   * instead of accumulating (SC-053). Best-effort: the transition has already succeeded.
+   */
+  async syncAgentLoad(userId: string | null | undefined): Promise<void> {
+    if (!userId) return;
+    try {
+      const actual = await this.prisma.conversation.count({
+        where: { assignedAgentId: userId, status: ConversationStatus.AGENT_ACTIVE, handlerType: HandlerType.HUMAN },
+      });
+      await this.prisma.agentProfile.updateMany({ where: { userId }, data: { activeChatCount: actual } });
+    } catch (error) {
+      this.logger.warn(`Gagal menyinkronkan beban agent ${userId}: ${String(error)}`);
+    }
+  }
+
   private incrementAgentLoad(userId: string) {
     return this.prisma.agentProfile.upsert({
       where: { userId },
@@ -961,8 +986,8 @@ export class ConversationsService {
       ...(opts.conversationAlreadyClaimed
         ? []
         : [
-            ...(conversation.assignedAgentId && conversation.assignedAgentId !== agentId
-              ? [this.prisma.agentProfile.update({ where: { userId: conversation.assignedAgentId }, data: { activeChatCount: { decrement: 1 } } })]
+            ...(conversation.assignedAgentId && conversation.assignedAgentId !== agentId && this.shouldReleaseAgent(conversation)
+              ? [this.decrementAgentLoad(conversation.assignedAgentId)]
               : []),
             this.prisma.conversation.update({
               where: { id: conversationId },
@@ -985,6 +1010,8 @@ export class ConversationsService {
       ...(opts.slotAlreadyReserved ? [] : [this.incrementAgentLoad(agentId)]),
     ]);
 
+    await this.syncAgentLoad(agentId);
+    if (conversation.assignedAgentId && conversation.assignedAgentId !== agentId) await this.syncAgentLoad(conversation.assignedAgentId);
     await this.logEvent(conversationId, "conversation.assigned", "SYSTEM", agentId, { agentId, strategy });
     const agent = await this.prisma.user.findUnique({ where: { id: agentId }, select: { name: true } });
     await this.postSystemMessage(conversationId, `${agent?.name?.trim() || "Agent"} bergabung ke percakapan.`);
@@ -1056,10 +1083,9 @@ export class ConversationsService {
       data: { assignedAgentId: null, handlerType: HandlerType.AI, status: ConversationStatus.AI_ACTIVE },
     });
     if (this.shouldReleaseAgent(conversation)) {
-      await this.prisma.agentProfile
-        .update({ where: { userId: conversation.assignedAgentId ?? agentId }, data: { activeChatCount: { decrement: 1 } } })
-        .catch(() => undefined);
+      await this.decrementAgentLoad(conversation.assignedAgentId ?? agentId).catch(() => undefined);
     }
+    await this.syncAgentLoad(conversation.assignedAgentId ?? agentId);
     // The conversation is AI-handled again, so the AI inactivity lifecycle (reminder -> closing
     // warning -> auto close) must run again even if the visitor stays silent.
     await this.safelyRefreshAiInactivityTimeout(conversationId, new Date());
@@ -1141,10 +1167,9 @@ export class ConversationsService {
     await this.safelyRefreshAiInactivityTimeout(conversationId, new Date());
 
     if (this.shouldReleaseAgent(conversation)) {
-      await this.prisma.agentProfile
-        .update({ where: { userId: conversation.assignedAgentId! }, data: { activeChatCount: { decrement: 1 } } })
-        .catch(() => undefined);
+      await this.decrementAgentLoad(conversation.assignedAgentId!).catch(() => undefined);
     }
+    await this.syncAgentLoad(conversation.assignedAgentId);
     await this.logEvent(conversationId, "conversation.auto_returned_to_ai", "SYSTEM", null, { timeoutMs });
     await this.postSystemMessage(conversationId, "Agent sedang sibuk, AI kembali membantu percakapan ini.");
     this.realtime.toConversation(conversationId, "conversation:updated", {
@@ -1198,7 +1223,7 @@ export class ConversationsService {
       throw new ApiException(ErrorCode.VALIDATION_ERROR, "Tidak dapat mentransfer percakapan ke diri sendiri.", HttpStatus.BAD_REQUEST);
     }
     if (conversation.assignedAgentId && !target.toAgentId && this.shouldReleaseAgent(conversation)) {
-      await this.prisma.agentProfile.update({ where: { userId: conversation.assignedAgentId }, data: { activeChatCount: { decrement: 1 } } }).catch(() => undefined);
+      await this.decrementAgentLoad(conversation.assignedAgentId).catch(() => undefined);
     }
 
     if (target.toAgentId) {
@@ -1253,6 +1278,8 @@ export class ConversationsService {
       await this.safelyRefreshAgentReplyTimeout(conversationId);
     }
 
+    // The transfer-to-team path releases the previous owner before the conversation row changes.
+    await this.syncAgentLoad(conversation.assignedAgentId);
     await this.logEvent(conversationId, "conversation.transferred", "USER", actorId, target);
     await this.safelyScheduleClaraWebhook(conversationId);
     const transferred = await this.getConversationOrThrow(conversationId);
@@ -1271,14 +1298,14 @@ export class ConversationsService {
     const conversation = await this.getConversationOrThrow(conversationId);
     this.assertAgentCanResolve(conversation, actorId);
     await this.safelyCancelAgentReplyTimeout(conversationId);
-    if (this.shouldReleaseAgent(conversation)) {
-      const assignedAgentId = conversation.assignedAgentId!;
-      await this.prisma.agentProfile.update({ where: { userId: assignedAgentId }, data: { activeChatCount: { decrement: 1 } } }).catch(() => undefined);
-    }
     const updated = await this.prisma.conversation.update({
       where: { id: conversationId },
       data: { status: ConversationStatus.RESOLVED, resolvedAt: new Date() },
     });
+    if (this.shouldReleaseAgent(conversation)) {
+      await this.decrementAgentLoad(conversation.assignedAgentId!).catch(() => undefined);
+    }
+    await this.syncAgentLoad(conversation.assignedAgentId);
     await this.logEvent(conversationId, "conversation.resolved", "USER", actorId, {});
     await this.audit(conversation, actorId, "conversation.resolve", conversationId, this.auditSnapshot(conversation), this.auditSnapshot(updated));
     await this.safelyScheduleClaraWebhook(conversationId);
@@ -1302,7 +1329,9 @@ export class ConversationsService {
       data: { status: nextStatus, handlerType: nextHandlerType, resolvedAt: null, closedAt: null },
     });
     if (conversation.assignedAgentId) {
-      await this.incrementAgentLoad(conversation.assignedAgentId).catch(() => undefined);
+      // Reopening a conversation that is already active must not claim a second slot.
+      if (!this.shouldReleaseAgent(conversation)) await this.incrementAgentLoad(conversation.assignedAgentId).catch(() => undefined);
+      await this.syncAgentLoad(conversation.assignedAgentId);
     } else if (conversation.assignedTeamId) {
       await this.tryAutoAssign(conversationId);
       this.realtime.toTeam(conversation.assignedTeamId, "queue:updated", { conversationId, siteId: conversation.siteId });
@@ -1318,14 +1347,14 @@ export class ConversationsService {
     const conversation = await this.getConversationOrThrow(conversationId);
     await this.safelyCancelAgentReplyTimeout(conversationId);
     await this.safelyCancelAiInactivityTimeout(conversationId);
-    if (this.shouldReleaseAgent(conversation)) {
-      const assignedAgentId = conversation.assignedAgentId!;
-      await this.prisma.agentProfile.update({ where: { userId: assignedAgentId }, data: { activeChatCount: { decrement: 1 } } }).catch(() => undefined);
-    }
     const updated = await this.prisma.conversation.update({
       where: { id: conversationId },
       data: { status: ConversationStatus.CLOSED, closedAt: new Date() },
     });
+    if (this.shouldReleaseAgent(conversation)) {
+      await this.decrementAgentLoad(conversation.assignedAgentId!).catch(() => undefined);
+    }
+    await this.syncAgentLoad(conversation.assignedAgentId);
     await this.logEvent(conversationId, "conversation.closed", actorType, actorId ?? null, {});
     await this.safelyScheduleClaraWebhook(conversationId);
     this.realtime.toConversation(conversationId, "conversation:updated", { conversationId, status: ConversationStatus.CLOSED });

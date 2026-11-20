@@ -60,6 +60,14 @@ export class AnalyticsService {
       where: { organizationId, agentProfile: { isNot: null } },
       include: { agentProfile: true },
     });
+    // Derived from the conversations themselves (same source as the admin overview), not from the
+    // denormalised agent_profiles.active_chat_count, which could drift below zero (SC-053).
+    const activeRows = await this.prisma.conversation.groupBy({
+      by: ["assignedAgentId"],
+      where: { organizationId, status: "AGENT_ACTIVE", handlerType: "HUMAN", assignedAgentId: { not: null } },
+      _count: { _all: true },
+    });
+    const activeByAgent = new Map(activeRows.flatMap((row) => (row.assignedAgentId ? [[row.assignedAgentId, row._count._all] as const] : [])));
     const results = [];
     for (const agent of agents) {
       const [handled, resolved] = await Promise.all([
@@ -70,7 +78,7 @@ export class AnalyticsService {
         agentId: agent.id,
         name: agent.name,
         availability: agent.agentProfile?.availability,
-        activeChatCount: agent.agentProfile?.activeChatCount,
+        activeChatCount: activeByAgent.get(agent.id) ?? 0,
         totalHandled: handled,
         totalResolved: resolved,
       });

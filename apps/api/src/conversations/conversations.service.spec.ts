@@ -34,6 +34,7 @@ describe("ConversationsService.autoReturnToAiOnAgentTimeout", () => {
         findUnique: jest.fn().mockResolvedValue(conversation),
         update: jest.fn().mockResolvedValue({}),
         updateMany: jest.fn().mockResolvedValue({ count: overrides?.flipCount ?? 1 }),
+        count: jest.fn().mockResolvedValue(0),
       },
       siteSettings: {
         findUnique: jest.fn().mockResolvedValue({ agentReplyTimeoutSeconds: 60 }),
@@ -43,6 +44,7 @@ describe("ConversationsService.autoReturnToAiOnAgentTimeout", () => {
       },
       agentProfile: {
         update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
 
@@ -122,8 +124,9 @@ describe("ConversationsService.autoReturnToAiOnAgentTimeout", () => {
       },
       data: { assignedAgentId: null, handlerType: HandlerType.AI, status: ConversationStatus.AI_ACTIVE },
     });
-    expect(prisma.agentProfile.update).toHaveBeenCalledWith({
-      where: { userId: "agent-1" },
+    // The release is guarded so the counter can never go below zero.
+    expect(prisma.agentProfile.updateMany).toHaveBeenCalledWith({
+      where: { userId: "agent-1", activeChatCount: { gt: 0 } },
       data: { activeChatCount: { decrement: 1 } },
     });
     expect(service.logEvent).toHaveBeenCalledWith("conv-1", "conversation.auto_returned_to_ai", "SYSTEM", null, { timeoutMs: 60_000 });
@@ -452,8 +455,8 @@ describe("ConversationsService.returnToAi", () => {
       handlerType: HandlerType.HUMAN,
     };
     const prisma = {
-      conversation: { findUnique: jest.fn().mockResolvedValue(conversation), update: jest.fn().mockResolvedValue(conversation) },
-      agentProfile: { update: jest.fn().mockResolvedValue({}) },
+      conversation: { findUnique: jest.fn().mockResolvedValue(conversation), update: jest.fn().mockResolvedValue(conversation), count: jest.fn().mockResolvedValue(0) },
+      agentProfile: { update: jest.fn().mockResolvedValue({}), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     const queue = { getJob: jest.fn().mockResolvedValue(null), add: jest.fn() };
     const service = new ConversationsService(
