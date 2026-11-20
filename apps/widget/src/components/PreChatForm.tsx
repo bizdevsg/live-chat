@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../lib/api";
 import { isValidEmail, isValidPhone, normalizePhone } from "../lib/validators";
+import { CUSTOMER_MESSAGE_MAX } from "@solidchat/shared/limits";
 
 export interface PreChatValues {
   name: string;
@@ -10,7 +11,7 @@ export interface PreChatValues {
   consentGiven: boolean;
 }
 
-const MESSAGE_MAX_LENGTH = 512;
+const MESSAGE_MAX_LENGTH = CUSTOMER_MESSAGE_MAX;
 /** From this length the counter turns yellow as a heads-up; it turns red at the cap. */
 const COUNTER_WARNING_LENGTH = 400;
 

@@ -21,8 +21,12 @@ const serveWidgetLoader = () => ({
   },
 });
 
+// Dependency-free shared limits are compiled from source, so the SPA does not need the CommonJS build.
+const sharedLimits = fileURLToPath(new URL("../../packages/shared/src/limits.ts", import.meta.url));
+
 export default defineConfig({
   plugins: [react(), serveWidgetLoader()],
+  resolve: { alias: { "@solidchat/shared/limits": sharedLimits } },
   server: { port: 3001 },
   build: {
     outDir: "dist",

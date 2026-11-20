@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { SiteConfig } from "../hooks/use-widget-session";
 import { FileText, Headset, ImagePlus, Send, Smile, X } from "lucide-react";
+import { CUSTOMER_MESSAGE_MAX } from "@solidchat/shared/limits";
 
 const COMPOSER_MIN_HEIGHT = 46;
 const COMPOSER_MAX_LINES = 3;
@@ -19,7 +20,7 @@ const COMPOSER_MAX_HEIGHT =
   COMPOSER_BORDER;
 
 /** Customer message cap. The API enforces a slightly larger one (apps/api widget.dto.ts). */
-const MESSAGE_MAX_LENGTH = 512;
+const MESSAGE_MAX_LENGTH = CUSTOMER_MESSAGE_MAX;
 /** From this length the counter turns yellow as a heads-up; it turns red at the cap. */
 const COUNTER_WARNING_LENGTH = 400;
 

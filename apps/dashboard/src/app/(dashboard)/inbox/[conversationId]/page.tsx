@@ -21,11 +21,12 @@ import { RichText } from "@/components/inbox/rich-text";
 import { Permission } from "@/lib/permissions";
 import type { ConversationDetail, MessageItem, MessageReceiptItem } from "@/lib/types";
 import { ArrowRightLeft, Download, FileText, ImagePlus, PanelRightClose, PanelRightOpen, Send, Ticket, X } from "lucide-react";
+import { AGENT_MESSAGE_MAX } from "@solidchat/shared";
 
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Agent reply cap (higher than the customer's 512: replies carry explanations, templates and suggested replies). Over the cap the text stays but cannot be sent. */
-const REPLY_MAX_LENGTH = 1000;
+const REPLY_MAX_LENGTH = AGENT_MESSAGE_MAX;
 /** From this length the counter turns yellow as a heads-up; it turns red past the cap. */
 const REPLY_WARNING_LENGTH = 800;
 

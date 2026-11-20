@@ -1,7 +1,7 @@
 import { Type } from "class-transformer";
 import { IsEmail, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { TrimString } from "../../common/validation/validation-options";
-import { MessageType } from "@solidchat/shared";
+import { CUSTOMER_MESSAGE_MAX, MessageType } from "@solidchat/shared";
 
 class UtmDto {
   @IsOptional() @IsString() source?: string;
@@ -42,12 +42,11 @@ export class CreateWidgetSessionDto {
 }
 
 export class SendWidgetMessageDto {
-  // The widget caps customer messages at 512 characters; the extra room keeps a normal send
-  // from failing while still stopping oversized requests made directly against the API.
+  // Same limit as the widget (CUSTOMER_MESSAGE_MAX); see packages/shared/src/limits.ts for why no buffer.
   @TrimString()
   @IsString()
   @IsNotEmpty({ message: "Pesan tidak boleh kosong." })
-  @MaxLength(600)
+  @MaxLength(CUSTOMER_MESSAGE_MAX)
   content!: string;
 
   @IsOptional()
@@ -64,7 +63,7 @@ export class SendWidgetImageDto {
   @IsOptional()
   @TrimString()
   @IsString()
-  @MaxLength(600)
+  @MaxLength(CUSTOMER_MESSAGE_MAX)
   content?: string;
 
   @IsOptional()

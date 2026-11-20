@@ -1,14 +1,13 @@
 import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 import { TrimString } from "../../common/validation/validation-options";
-import { AgentAvailability } from "@solidchat/shared";
+import { AGENT_MESSAGE_MAX, AgentAvailability } from "@solidchat/shared";
 
 export class SendAgentMessageDto {
   @TrimString()
   @IsString()
   @IsNotEmpty({ message: "Pesan tidak boleh kosong." })
-  // The inbox caps agent replies at 1000 characters; the extra room keeps a normal send from failing
-  // while still stopping oversized requests made directly against the API.
-  @MaxLength(1200)
+  // Same limit as the dashboard inbox (AGENT_MESSAGE_MAX).
+  @MaxLength(AGENT_MESSAGE_MAX)
   content!: string;
 
   @IsOptional()
@@ -21,7 +20,7 @@ export class SendAgentImageDto {
   @IsOptional()
   @TrimString()
   @IsString()
-  @MaxLength(1200)
+  @MaxLength(AGENT_MESSAGE_MAX)
   content?: string;
 
   @IsOptional()

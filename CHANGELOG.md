@@ -4,6 +4,22 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `packages/shared/src/limits.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/agent/dto/agent.dto.ts`.
+- Memperbarui `apps/api/src/common/validation/message-dto.spec.ts`.
+- Memperbarui `apps/api/src/widget/dto/widget.dto.ts`.
+- Memperbarui `apps/dashboard/src/app/(dashboard)/inbox/[conversationId]/page.tsx`.
+- Memperbarui `apps/widget/src/components/Composer.tsx`.
+- Memperbarui `apps/widget/src/components/PreChatForm.tsx`.
+- Memperbarui `apps/widget/tsconfig.json`.
+- Memperbarui `apps/widget/vite.config.ts`.
+- Memperbarui `package.json`.
+- Memperbarui `packages/shared/src/index.ts`.
+
+## [0.30.0] - 2026-11-20
+### Added
 - Menambahkan `apps/dashboard/src/hooks/use-debounced-value.ts`.
 
 ### Changed
@@ -1743,7 +1759,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...v0.30.0
 [0.29.27]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...v0.29.27
 [0.29.26]: https://github.com/bizdevsg/live-chat/compare/v0.29.25...v0.29.26
 [0.29.25]: https://github.com/bizdevsg/live-chat/compare/v0.29.24...v0.29.25

@@ -1,4 +1,5 @@
 import { ValidationPipe, BadRequestException } from "@nestjs/common";
+import { AGENT_MESSAGE_MAX, CUSTOMER_MESSAGE_MAX } from "@solidchat/shared";
 import { SendAgentMessageDto, InternalNoteDto, SendAgentImageDto } from "../../agent/dto/agent.dto";
 import { SendWidgetImageDto, SendWidgetMessageDto } from "../../widget/dto/widget.dto";
 import { GLOBAL_VALIDATION_PIPE_OPTIONS } from "./validation-options";
@@ -19,9 +20,13 @@ describe("SendWidgetMessageDto (SC-006 / SC-065)", () => {
     ["numeric content", { content: 123 }],
     ["numeric clientMessageId", { content: "halo", clientMessageId: 123 }],
     ["non-UUID clientMessageId", { content: "halo", clientMessageId: "abc" }],
-    ["too long content", { content: "a".repeat(601) }],
+    ["content one character over CUSTOMER_MESSAGE_MAX", { content: "a".repeat(CUSTOMER_MESSAGE_MAX + 1) }],
   ])("rejects %s with 400", async (_name, body) => {
     await expect(run(SendWidgetMessageDto, body)).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it("accepts exactly CUSTOMER_MESSAGE_MAX characters (512) — the same limit the widget enforces", async () => {
+    expect(CUSTOMER_MESSAGE_MAX).toBe(512);
+    await expect(run(SendWidgetMessageDto, { content: "a".repeat(CUSTOMER_MESSAGE_MAX) })).resolves.toBeDefined();
   });
   it("lets an image upload carry an empty caption", async () => {
     await expect(run(SendWidgetImageDto, { content: "" })).resolves.toBeDefined();
@@ -32,9 +37,12 @@ describe("SendWidgetMessageDto (SC-006 / SC-065)", () => {
 describe("agent message DTOs", () => {
   it("applies the same rules to agent replies", async () => {
     await expect(run(SendAgentMessageDto, { content: "  ok " })).resolves.toMatchObject({ content: "ok" });
-    for (const body of [{ content: "   " }, { content: {} }, { content: "ok", clientMessageId: 123 }, { content: "a".repeat(1201) }]) {
+    for (const body of [{ content: "   " }, { content: {} }, { content: "ok", clientMessageId: 123 }, { content: "a".repeat(AGENT_MESSAGE_MAX + 1) }]) {
       await expect(run(SendAgentMessageDto, body)).rejects.toBeInstanceOf(BadRequestException);
     }
+  });
+  it("accepts exactly AGENT_MESSAGE_MAX characters, the dashboard limit", async () => {
+    await expect(run(SendAgentMessageDto, { content: "a".repeat(AGENT_MESSAGE_MAX) })).resolves.toBeDefined();
   });
   it("rejects blank internal notes", async () => {
     await expect(run(InternalNoteDto, { content: "  " })).rejects.toBeInstanceOf(BadRequestException);
