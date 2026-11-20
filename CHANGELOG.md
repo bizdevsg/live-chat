@@ -4,6 +4,23 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/common/validation/message-dto.spec.ts`.
+- Menambahkan `apps/api/src/common/validation/validation-options.ts`.
+
+### Changed
+- Memperbarui `apps/api/src/agent/agent.controller.ts`.
+- Memperbarui `apps/api/src/agent/dto/agent.dto.ts`.
+- Memperbarui `apps/api/src/conversations/conversations.post-message.spec.ts`.
+- Memperbarui `apps/api/src/conversations/conversations.service.ts`.
+- Memperbarui `apps/api/src/main.ts`.
+- Memperbarui `apps/api/src/widget/dto/widget.dto.ts`.
+- Memperbarui `apps/api/src/widget/widget.controller.ts`.
+- Memperbarui `apps/api/test/utils/test-app.ts`.
+- Memperbarui `apps/api/test/widget.e2e-spec.ts`.
+- Memperbarui `package.json`.
+
+## [0.29.22] - 2026-11-20
+### Added
 - Menambahkan `apps/api/src/conversations/conversations.post-message.spec.ts`.
 - Menambahkan `apps/widget/src/lib/outbox.test.ts`.
 - Menambahkan `apps/widget/src/lib/outbox.ts`.
@@ -1666,7 +1683,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.21...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.22...HEAD
+[0.29.22]: https://github.com/bizdevsg/live-chat/compare/v0.29.21...v0.29.22
 [0.29.21]: https://github.com/bizdevsg/live-chat/compare/v0.29.20...v0.29.21
 [0.29.20]: https://github.com/bizdevsg/live-chat/compare/v0.29.19...v0.29.20
 [0.29.19]: https://github.com/bizdevsg/live-chat/compare/v0.29.18...v0.29.19

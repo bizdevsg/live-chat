@@ -1,5 +1,6 @@
 import { Type } from "class-transformer";
-import { IsEmail, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { IsEmail, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { TrimString } from "../../common/validation/validation-options";
 import { MessageType } from "@solidchat/shared";
 
 class UtmDto {
@@ -41,9 +42,11 @@ export class CreateWidgetSessionDto {
 }
 
 export class SendWidgetMessageDto {
-  @IsString()
   // The widget caps customer messages at 512 characters; the extra room keeps a normal send
   // from failing while still stopping oversized requests made directly against the API.
+  @TrimString()
+  @IsString()
+  @IsNotEmpty({ message: "Pesan tidak boleh kosong." })
   @MaxLength(600)
   content!: string;
 
@@ -52,8 +55,24 @@ export class SendWidgetMessageDto {
   messageType?: string;
 
   @IsOptional()
+  @IsUUID()
+  clientMessageId?: string;
+}
+
+/** Multipart image/PDF upload: the caption is optional and may be empty. */
+export class SendWidgetImageDto {
+  @IsOptional()
+  @TrimString()
   @IsString()
-  @MaxLength(64)
+  @MaxLength(600)
+  content?: string;
+
+  @IsOptional()
+  @IsIn([MessageType.TEXT, MessageType.IMAGE, MessageType.FILE, MessageType.QUICK_REPLY])
+  messageType?: string;
+
+  @IsOptional()
+  @IsUUID()
   clientMessageId?: string;
 }
 

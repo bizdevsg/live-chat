@@ -87,7 +87,7 @@ describe("Widget (e2e)", () => {
       request(server)
         .post(`/api/v1/widget/conversations/${conversationId}/messages`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ content: "Halo, saya butuh bantuan", clientMessageId: "dup-1" });
+        .send({ content: "Halo, saya butuh bantuan", clientMessageId: "3f2504e0-4f89-41d3-9a0c-0305e82c3301" });
 
     const first = await send();
     const second = await send();
@@ -97,6 +97,14 @@ describe("Widget (e2e)", () => {
 
     const messages = await prisma.message.findMany({ where: { conversationId } });
     expect(messages).toHaveLength(1);
+
+    // SC-006 / SC-065: malformed bodies are rejected instead of being coerced into text.
+    const post = (body: Record<string, unknown>) =>
+      request(server).post(`/api/v1/widget/conversations/${conversationId}/messages`).set("Authorization", `Bearer ${token}`).send(body);
+    expect((await post({ content: "   " })).status).toBe(400);
+    expect((await post({ content: {} })).status).toBe(400);
+    expect((await post({ content: "halo", clientMessageId: 123 })).status).toBe(400);
+    expect(await prisma.message.count({ where: { conversationId } })).toBe(1);
   });
 
   it("rejects requests without a visitor token", async () => {

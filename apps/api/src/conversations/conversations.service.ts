@@ -1,5 +1,5 @@
 import { InjectQueue } from "@nestjs/bullmq";
-import { Injectable, Logger, Optional } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, Optional } from "@nestjs/common";
 import { AgentAvailability, ConversationStatus, ErrorCode, HandoffSource, HandlerType, MessageType, QUEUE_NAMES, SenderType, type ConversationInactivityJobData, type ConversationInactivityJobKind, type ConversationTimeoutJobData, type HandoffReason, type HandoffSource as HandoffSourceValue } from "@solidchat/shared";
 import { Prisma } from "@solidchat/database";
 import type { Queue } from "bullmq";
@@ -443,6 +443,15 @@ export class ConversationsService {
   }
 
   async postMessage(input: PostMessageInput) {
+    // Socket.IO handlers bypass the HTTP ValidationPipe, so enforce the same invariant here:
+    // a customer/agent text message is a non-blank string (SC-006/SC-065).
+    const needsText =
+      !input.attachments?.length &&
+      (input.senderType === SenderType.VISITOR || input.senderType === SenderType.CUSTOMER || input.senderType === SenderType.AGENT);
+    if (needsText && (typeof input.content !== "string" || input.content.trim().length === 0)) {
+      throw new BadRequestException("Pesan tidak boleh kosong.");
+    }
+
     if (input.clientMessageId) {
       const existing = await this.prisma.message.findUnique({
         where: { conversationId_clientMessageId: { conversationId: input.conversationId, clientMessageId: input.clientMessageId } },

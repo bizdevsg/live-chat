@@ -9,7 +9,7 @@ import { AgentService } from "./agent.service";
 import { ConversationsService } from "../conversations/conversations.service";
 import { AiOrchestratorService } from "../ai/ai-orchestrator.service";
 import { StorageService } from "../storage/storage.service";
-import { FindCrmCustomerByEmailDto, InternalNoteDto, SendAgentMessageDto, TransferConversationDto, UpdateAgentStatusDto } from "./dto/agent.dto";
+import { FindCrmCustomerByEmailDto, InternalNoteDto, SendAgentImageDto, SendAgentMessageDto, TransferConversationDto, UpdateAgentStatusDto } from "./dto/agent.dto";
 import { assertValidAttachmentUpload, attachmentMessageType, attachmentStorageName } from "../common/utils/image-upload";
 
 @ApiTags("agent")
@@ -119,7 +119,7 @@ export class AgentController {
 
   @Post("conversations/:id/images")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES } }))
-  async uploadImage(@Param("id") id: string, @UploadedFile() file: Express.Multer.File, @Body() dto: SendAgentMessageDto, @CurrentUser() user: JwtAccessPayload) {
+  async uploadImage(@Param("id") id: string, @UploadedFile() file: Express.Multer.File, @Body() dto: SendAgentImageDto, @CurrentUser() user: JwtAccessPayload) {
     await this.agentService.assertConversationAccess(user, id);
     assertValidAttachmentUpload(file);
     const storageKey = this.storage.buildStorageKey(`conversations/${id}`, attachmentStorageName(file.mimetype));

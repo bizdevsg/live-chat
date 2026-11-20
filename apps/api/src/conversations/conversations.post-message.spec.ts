@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@solidchat/database";
 import { SenderType } from "@solidchat/shared";
 import { ConversationsService } from "./conversations.service";
 
@@ -24,7 +24,7 @@ describe("ConversationsService.postMessage idempotency", () => {
       {} as never,
       {} as never,
     );
-    jest.spyOn(service as never, "enrichSenderName" as never).mockImplementation(async (m: unknown) => m as never);
+    (service as unknown as { enrichSenderName: unknown }).enrichSenderName = async (m: unknown) => m;
     return { service, prisma };
   }
 
@@ -63,5 +63,16 @@ describe("ConversationsService.postMessage idempotency", () => {
     expect(result.created).toBe(false);
     expect(result.message).toMatchObject({ id: "msg-1" });
     expect(message.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ConversationsService.postMessage input guard (socket path)", () => {
+  function svc() {
+    return new ConversationsService({ message: { findUnique: jest.fn() } } as never, {} as never, { record: jest.fn() } as never, { record: jest.fn() } as never, {} as never, {} as never);
+  }
+  it.each([[{}], ["   "], [123], [undefined]])("rejects non-string/blank visitor content %p", async (content) => {
+    await expect(
+      svc().postMessage({ conversationId: "c", senderType: SenderType.VISITOR, content: content as never }),
+    ).rejects.toThrow("Pesan tidak boleh kosong.");
   });
 });

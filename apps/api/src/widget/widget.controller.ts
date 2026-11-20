@@ -16,6 +16,7 @@ import {
   CreateWidgetTicketDto,
   IdentifyDto,
   RequestAgentDto,
+  SendWidgetImageDto,
   SendWidgetMessageDto,
   WidgetFeedbackDto,
 } from "./dto/widget.dto";
@@ -118,7 +119,7 @@ export class WidgetController {
   @UseGuards(VisitorAuthGuard)
   @Post("conversations/:id/images")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES } }))
-  async uploadImage(@Param("id") id: string, @UploadedFile() file: Express.Multer.File, @Body() dto: SendWidgetMessageDto, @Req() req: VisitorRequest) {
+  async uploadImage(@Param("id") id: string, @UploadedFile() file: Express.Multer.File, @Body() dto: SendWidgetImageDto, @Req() req: VisitorRequest) {
     await this.widgetRateLimit.consume("image", req.visitor.siteId, req.visitor.visitorId, { limit: 6, windowMs: 60 * 60_000, message: "Terlalu banyak upload gambar. Coba lagi nanti." });
     const conversation = await this.widgetService.assertOwnership(id, req.visitor.visitorId);
     if (conversation.handlerType !== HandlerType.HUMAN || !conversation.assignedAgentId) {

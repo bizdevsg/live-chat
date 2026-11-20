@@ -8,6 +8,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 import { PrismaService } from "./prisma/prisma.service";
+import { GLOBAL_VALIDATION_PIPE_OPTIONS } from "./common/validation/validation-options";
 import { createSwaggerBasicAuth, isSwaggerEnabled } from "./common/security/swagger";
 
 function parseOrigin(value: string): { origin: string; host: string; hostname: string } | null {
@@ -118,14 +119,7 @@ async function bootstrap() {
       .catch(() => callback(null, { origin: false, credentials: false }));
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
+  app.useGlobalPipes(new ValidationPipe(GLOBAL_VALIDATION_PIPE_OPTIONS));
 
   // SC-079a: the API map (incl. admin endpoints) must not be public in production.
   // Opt in with ENABLE_SWAGGER=true; optionally protect with SWAGGER_USER / SWAGGER_PASSWORD.
