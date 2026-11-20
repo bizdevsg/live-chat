@@ -613,25 +613,25 @@ export default function ConversationDetailPage() {
             {conversation.intent && <Badge>{conversation.intent}</Badge>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {isHydrated && isQueued && !conversation.assignedAgentId && (
+            {isHydrated && !isInactive && isQueued && !conversation.assignedAgentId && (
               <AutoReturnCountdown deadlineAt={agentReplyDeadlineAt} />
             )}
-            {isHydrated && isQueued && !conversation.assignedAgentId && (
+            {isHydrated && !isInactive && isQueued && !conversation.assignedAgentId && (
               <Button size="sm" onClick={() => accept.mutate(undefined, { onSuccess: () => stopNewMessagesNotificationSound() })}>
                 Take Over
               </Button>
             )}
-            {isHydrated && isAiHandled && hasPermission(Permission.CONVERSATION_TAKEOVER) && (
+            {isHydrated && !isInactive && isAiHandled && hasPermission(Permission.CONVERSATION_TAKEOVER) && (
               <Button size="sm" variant="secondary" onClick={() => takeover.mutate(undefined, { onSuccess: () => stopNewMessagesNotificationSound() })}>
                 Take Over
               </Button>
             )}
-            {isMine && !isAiHandled && (
+            {isMine && !isAiHandled && !isInactive && (
               <Button size="sm" variant="secondary" onClick={() => returnToAi.mutate(undefined)}>
                 Return to AI
               </Button>
             )}
-            {isHydrated && !isClosed && hasPermission(Permission.CONVERSATION_TRANSFER) && (
+            {isHydrated && !isInactive && hasPermission(Permission.CONVERSATION_TRANSFER) && (
               <Button size="sm" variant="secondary" title="Transfer" aria-label="Transfer" onClick={() => setTransferOpen(true)}>
                 <ArrowRightLeft className="h-4 w-4" />
               </Button>

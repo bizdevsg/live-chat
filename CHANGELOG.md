@@ -3,6 +3,11 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Changed
+- Memperbarui `apps/dashboard/src/app/(dashboard)/inbox/[conversationId]/page.tsx`.
+- Memperbarui `package.json`.
+
+## [0.30.1] - 2026-11-20
 ### Added
 - Menambahkan `packages/shared/src/limits.ts`.
 
@@ -1759,7 +1764,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/bizdevsg/live-chat/compare/v0.29.27...v0.30.0
 [0.29.27]: https://github.com/bizdevsg/live-chat/compare/v0.29.26...v0.29.27
 [0.29.26]: https://github.com/bizdevsg/live-chat/compare/v0.29.25...v0.29.26
