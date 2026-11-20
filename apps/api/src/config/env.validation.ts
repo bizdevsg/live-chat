@@ -36,6 +36,9 @@ const envSchema = z.object({
   ENABLE_SWAGGER: z.enum(["true", "false"]).optional(),
   SWAGGER_USER: z.string().optional(),
   SWAGGER_PASSWORD: z.string().optional(),
+  // Shared secret (header `x-health-token`) that unlocks component detail on /health and /health/ready
+  // for callers outside the private network. Unset => only private-network callers see detail.
+  HEALTH_INTERNAL_TOKEN: z.string().min(16).optional(),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 

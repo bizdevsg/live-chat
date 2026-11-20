@@ -4,6 +4,19 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/health/health-access.ts`.
+- Menambahkan `apps/api/src/health/health.spec.ts`.
+- Menambahkan `apps/api/src/widget/widget-throttle.spec.ts`.
+
+### Changed
+- Memperbarui `.env.example`.
+- Memperbarui `apps/api/src/config/env.validation.ts`.
+- Memperbarui `apps/api/src/health/health.controller.ts`.
+- Memperbarui `apps/api/src/widget/widget.controller.ts`.
+- Memperbarui `package.json`.
+
+## [0.30.4] - 2026-11-20
+### Added
 - Menambahkan `packages/ai-core/src/voice.spec.ts`.
 - Menambahkan `packages/ai-core/src/voice.ts`.
 
@@ -1797,7 +1810,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...HEAD
+[0.30.4]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...v0.30.4
 [0.30.3]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...v0.30.3
 [0.30.2]: https://github.com/bizdevsg/live-chat/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/bizdevsg/live-chat/compare/v0.30.0...v0.30.1

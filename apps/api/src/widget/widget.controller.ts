@@ -76,6 +76,8 @@ export class WidgetController {
 
   @UseGuards(VisitorAuthGuard)
   @Get("conversations/:id")
+  // Reopening the widget needs this once; 60 back-to-back calls were all accepted before (UAT item 15).
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async getConversation(@Param("id") id: string, @Req() req: VisitorRequest) {
     await this.widgetService.assertOwnership(id, req.visitor.visitorId);
     // Reopening the widget on a conversation whose agent wait has already elapsed hands it back
