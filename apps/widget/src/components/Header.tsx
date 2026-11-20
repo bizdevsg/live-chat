@@ -8,6 +8,7 @@ const WIDGET_SURFACE_BACKGROUND = "linear-gradient(135deg, #3a3a3a 0%, #2e2e2e 5
 export function Header({
   config,
   liveChatOnline,
+  connectionLost = false,
   canStartNew,
   canEndConversation,
   onStartNewConversation,
@@ -15,6 +16,8 @@ export function Header({
 }: {
   config: SiteConfig;
   liveChatOnline: boolean;
+  /** Browser offline or the realtime socket dropped (SC-021). Overrides the Online/Offline label. */
+  connectionLost?: boolean;
   canStartNew: boolean;
   canEndConversation: boolean;
   onStartNewConversation: () => void;
@@ -25,8 +28,8 @@ export function Header({
   const headerName = config.name === "Solid Gold — Website Utama" ? "Customer Service SGB" : config.name;
   // Live Chat status is controlled manually from Widget Settings. Individual
   // agent availability remains exclusive to handoff and ticket routing.
-  const statusLabel = liveChatOnline ? "Live Chat Online" : "Live Chat Offline";
-  const statusDot = liveChatOnline ? "bg-emerald-400" : "bg-zinc-500";
+  const statusLabel = connectionLost ? "Tidak terhubung" : liveChatOnline ? "Live Chat Online" : "Live Chat Offline";
+  const statusDot = connectionLost ? "bg-red-400" : liveChatOnline ? "bg-emerald-400" : "bg-zinc-500";
 
   useEffect(() => {
     if (!confirmEnd) return;

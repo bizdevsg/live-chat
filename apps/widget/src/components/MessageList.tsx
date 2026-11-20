@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Loader2 } from "lucide-react";
+import { AlertCircle, FileText, Loader2 } from "lucide-react";
 import type { WidgetMessage } from "../hooks/use-conversation";
 import type { SiteConfig } from "../hooks/use-widget-session";
 import { RichText } from "../lib/rich-text";
@@ -88,7 +88,7 @@ function FileAttachment({ conversationId, attachment, token }: { conversationId:
  * dimmed white timestamp underneath. Image messages swap the roomy p-4 for tight p-1.5 so the
  * picture fills the bubble.
  */
-function Bubble({ message, config, token }: { message: WidgetMessage; config: SiteConfig; token: string }) {
+function Bubble({ message, config, token, onResend }: { message: WidgetMessage; config: SiteConfig; token: string; onResend?: (clientMessageId: string) => void }) {
   // Visitor = the customer typing in the widget; CUSTOMER = the same person once identified.
   const isVisitor = message.senderType === "VISITOR" || message.senderType === "CUSTOMER";
   const isAi = message.senderType === "AI";
@@ -139,7 +139,21 @@ function Bubble({ message, config, token }: { message: WidgetMessage; config: Si
           ) : null}
         </div>
         {/* Timestamp under the bubble: dimmed grey for the visitor, dimmed white on the dark incoming bubbles. */}
-        {messageTime ? (
+        {isVisitor && message.deliveryStatus === "failed" ? (
+          <div role="alert" className="mr-1 mt-2 flex items-center justify-end gap-2 text-[11px] text-red-400">
+            <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Gagal terkirim</span>
+            <button
+              type="button"
+              onClick={() => onResend?.(message.clientMessageId ?? message.id)}
+              className="rounded border border-red-400/60 px-2 py-0.5 font-semibold text-red-300 hover:bg-red-400/10"
+            >
+              Kirim ulang
+            </button>
+          </div>
+        ) : isVisitor && message.deliveryStatus === "sending" ? (
+          <div className="mr-1 mt-2 text-right text-[11px] text-zinc-500">Mengirim…</div>
+        ) : messageTime ? (
           <div className={`mt-2 text-[11px] ${isVisitor ? "mr-1 text-right text-zinc-500" : "ml-1 text-white/50"}`}>{messageTime}</div>
         ) : null}
       </div>
@@ -218,6 +232,7 @@ export function MessageList({
   agentReplyRemainingSeconds,
   agentReplyTimedOut,
   visitorToken,
+  onResend,
 }: {
   messages: WidgetMessage[];
   config: SiteConfig;
@@ -228,6 +243,7 @@ export function MessageList({
   agentReplyRemainingSeconds: number | null;
   agentReplyTimedOut: boolean;
   visitorToken: string;
+  onResend?: (clientMessageId: string) => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -245,7 +261,7 @@ export function MessageList({
       }}
     >
       {messages.map((m) => (
-        <Bubble key={m.id} message={m} config={config} token={visitorToken} />
+        <Bubble key={m.id} message={m} config={config} token={visitorToken} onResend={onResend} />
       ))}
       {/* Bottom-pinned live state: queue pill first, then whichever side is currently typing. */}
       {agentConnecting && !agentReplyTimedOut && <ConnectingAgentBadge remainingSeconds={agentReplyRemainingSeconds} />}

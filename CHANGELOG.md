@@ -4,6 +4,21 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/api/src/conversations/conversations.post-message.spec.ts`.
+- Menambahkan `apps/widget/src/lib/outbox.test.ts`.
+- Menambahkan `apps/widget/src/lib/outbox.ts`.
+
+### Changed
+- Memperbarui `apps/widget/package.json`.
+- Memperbarui `apps/widget/src/App.tsx`.
+- Memperbarui `apps/widget/src/components/Header.tsx`.
+- Memperbarui `apps/widget/src/components/MessageList.tsx`.
+- Memperbarui `apps/widget/src/hooks/use-conversation.ts`.
+- Memperbarui `package.json`.
+- Memperbarui `pnpm-lock.yaml`.
+
+## [0.29.21] - 2026-11-20
+### Added
 - Menambahkan `packages/ai-core/src/golden/uat-golden.spec.ts`.
 - Menambahkan `packages/ai-core/src/golden/uat-golden.ts`.
 
@@ -1651,7 +1666,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.20...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.29.21...HEAD
+[0.29.21]: https://github.com/bizdevsg/live-chat/compare/v0.29.20...v0.29.21
 [0.29.20]: https://github.com/bizdevsg/live-chat/compare/v0.29.19...v0.29.20
 [0.29.19]: https://github.com/bizdevsg/live-chat/compare/v0.29.18...v0.29.19
 [0.29.18]: https://github.com/bizdevsg/live-chat/compare/v0.29.17...v0.29.18

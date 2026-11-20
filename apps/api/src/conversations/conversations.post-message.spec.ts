@@ -1,0 +1,67 @@
+import { Prisma } from "@prisma/client";
+import { SenderType } from "@solidchat/shared";
+import { ConversationsService } from "./conversations.service";
+
+/** SC-021: re-sending the same clientMessageId must never create a second message. */
+describe("ConversationsService.postMessage idempotency", () => {
+  const stored = {
+    id: "msg-1",
+    conversationId: "conv-1",
+    senderType: SenderType.VISITOR,
+    senderId: null,
+    content: "halo",
+    clientMessageId: "cmid-1",
+    attachments: [],
+  };
+
+  function createService(prismaMessage: Record<string, jest.Mock>) {
+    const prisma = { message: prismaMessage, conversation: { update: jest.fn() } };
+    const service = new ConversationsService(
+      prisma as never,
+      {} as never,
+      { record: jest.fn() } as never,
+      { record: jest.fn() } as never,
+      {} as never,
+      {} as never,
+    );
+    jest.spyOn(service as never, "enrichSenderName" as never).mockImplementation(async (m: unknown) => m as never);
+    return { service, prisma };
+  }
+
+  const input = {
+    conversationId: "conv-1",
+    senderType: SenderType.VISITOR,
+    content: "halo",
+    clientMessageId: "cmid-1",
+  };
+
+  it("returns the existing message without creating a new one on a retry", async () => {
+    const message = { findUnique: jest.fn().mockResolvedValue(stored), create: jest.fn() };
+    const { service, prisma } = createService(message);
+
+    const result = await service.postMessage(input);
+
+    expect(result.created).toBe(false);
+    expect(result.message).toMatchObject({ id: "msg-1" });
+    expect(message.create).not.toHaveBeenCalled();
+    expect(prisma.conversation.update).not.toHaveBeenCalled();
+  });
+
+  it("returns the winner when two concurrent sends race into the unique constraint", async () => {
+    const conflict = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+      code: "P2002",
+      clientVersion: "test",
+    });
+    const message = {
+      findUnique: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(stored),
+      create: jest.fn().mockRejectedValue(conflict),
+    };
+    const { service } = createService(message);
+
+    const result = await service.postMessage(input);
+
+    expect(result.created).toBe(false);
+    expect(result.message).toMatchObject({ id: "msg-1" });
+    expect(message.create).toHaveBeenCalledTimes(1);
+  });
+});

@@ -41,6 +41,7 @@ export default function App() {
     messages,
     lastIncomingReply,
     connected,
+    connectionLost,
     agentTyping,
     agentTypingName,
     aiTyping,
@@ -50,6 +51,8 @@ export default function App() {
     canRequestAgent,
     agentHandling,
     sendMessage,
+    resendMessage,
+    addFailedMessage,
     uploadImage,
     requestAgent,
     closeConversation,
@@ -92,18 +95,24 @@ export default function App() {
     // Send the visitor's first message (typed in the pre-chat form) before reloading, so it's in
     // the transcript and the AI answers it right after the greeting.
     const firstMessage = message.trim();
+    let firstMessageFailedId: string | null = null;
     if (firstMessage) {
-      await api
-        .post(
+      const clientMessageId = crypto.randomUUID();
+      try {
+        await api.post(
           `/api/v1/widget/conversations/${targetConversationId}/messages`,
-          { content: firstMessage, clientMessageId: crypto.randomUUID() },
+          { content: firstMessage, clientMessageId },
           visitorToken,
-        )
-        .catch(() => undefined);
+        );
+      } catch {
+        // SC-021: never drop it silently — show it in the transcript as "Gagal terkirim" with a retry.
+        firstMessageFailedId = clientMessageId;
+      }
     }
 
     // Reload even when the ID is unchanged so the server-created greeting is immediately visible.
     await loadConversation(targetConversationId);
+    if (firstMessageFailedId) addFailedMessage(targetConversationId, firstMessage, firstMessageFailedId);
   }
 
   async function handleTicketSubmit(values: TicketValues): Promise<string> {
@@ -271,6 +280,7 @@ export default function App() {
       <Header
         config={config}
         liveChatOnline={config.settings?.humanChatEnabled ?? false}
+        connectionLost={connectionLost}
         canStartNew={conversationEnded}
         canEndConversation={!conversationEnded && !!conversation}
         onStartNewConversation={() => {
@@ -292,6 +302,7 @@ export default function App() {
           agentReplyRemainingSeconds={agentReplyRemainingSeconds}
           agentReplyTimedOut={agentReplyTimedOut}
           visitorToken={visitorToken ?? ""}
+          onResend={resendMessage}
         />
         {showRating ? (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/75 px-4">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { api, API_URL } from "../lib/api";
 import { widgetStorage } from "../lib/storage";
+import { createOptimisticMessage, failedMessages, mergeMessage, setDeliveryStatus, type DeliveryStatus } from "../lib/outbox";
 import type { SitePresenceStatus } from "./use-widget-session";
 
 export interface WidgetMessage {
@@ -13,17 +14,9 @@ export interface WidgetMessage {
   createdAt: string;
   clientMessageId?: string | null;
   senderName?: string | null;
+  /** Only set on the visitor's own not-yet-acknowledged messages (SC-021). Absent = sent. */
+  deliveryStatus?: DeliveryStatus;
   attachments?: Array<{ id: string; fileName: string; mimeType: string }>;
-}
-
-function mergeMessage(messages: WidgetMessage[], incoming: WidgetMessage): WidgetMessage[] {
-  const existingIndex = messages.findIndex(
-    (message) => message.id === incoming.id || (!!incoming.clientMessageId && message.id === incoming.clientMessageId),
-  );
-  if (existingIndex === -1) return [...messages, incoming];
-  const next = messages.slice();
-  next[existingIndex] = incoming;
-  return next;
 }
 
 function isReplyMessage(message: Pick<WidgetMessage, "senderType">) {
@@ -57,6 +50,9 @@ export function useConversation(
   const [messages, setMessages] = useState<WidgetMessage[]>([]);
   const [lastIncomingReply, setLastIncomingReply] = useState<WidgetMessage | null>(null);
   const [connected, setConnected] = useState(false);
+  // Browser connectivity and a dropped socket both mean "Tidak terhubung" in the header.
+  const [browserOnline, setBrowserOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [socketDropped, setSocketDropped] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<SitePresenceStatus | undefined>(initialPresence);
   const [agentTyping, setAgentTyping] = useState(false);
   const [agentTypingName, setAgentTypingName] = useState<string | null>(null);
@@ -71,12 +67,16 @@ export function useConversation(
   const activeConversationIdRef = useRef<string | null>(null);
   const conversationRequestVersionRef = useRef(0);
   const timeoutFallbackRequestRef = useRef<string | null>(null);
+  const messagesRef = useRef<WidgetMessage[]>([]);
+  const inFlightRef = useRef<Set<string>>(new Set());
+  messagesRef.current = messages;
 
   const disconnectSocket = useCallback(() => {
     activeConversationIdRef.current = null;
     socketRef.current?.disconnect();
     socketRef.current = null;
     setConnected(false);
+    setSocketDropped(false);
     setAgentTyping(false);
     setAgentTypingName(null);
     setAiTyping(false);
@@ -94,10 +94,17 @@ export function useConversation(
       socket.on("connect", () => {
         if (activeConversationIdRef.current !== conv.id) return;
         setConnected(true);
+        setSocketDropped(false);
         socket.emit("widget:join", { conversationId: conv.id });
       });
       socket.on("disconnect", () => {
-        if (activeConversationIdRef.current === conv.id) setConnected(false);
+        if (activeConversationIdRef.current === conv.id) {
+          setConnected(false);
+          setSocketDropped(true);
+        }
+      });
+      socket.on("connect_error", () => {
+        if (activeConversationIdRef.current === conv.id) setSocketDropped(true);
       });
       socket.on("message:created", (payload: { conversationId: string; internalOnly?: boolean; message: WidgetMessage }) => {
         if (activeConversationIdRef.current !== conv.id || payload.conversationId !== conv.id || payload.internalOnly) return;
@@ -340,18 +347,83 @@ export function useConversation(
     };
   }, [agentReplyTimeoutSeconds, agentRequestStartedAt, conversation?.id, visitorToken]);
 
+  /**
+   * POST one visitor message. Safe to call again for the same message: it reuses the message's
+   * clientMessageId, which the API treats as idempotent, and never runs twice concurrently.
+   */
+  const deliverMessage = useCallback(
+    (message: WidgetMessage) => {
+      const clientMessageId = message.clientMessageId;
+      if (!clientMessageId || !visitorToken || inFlightRef.current.has(clientMessageId)) return;
+      inFlightRef.current.add(clientMessageId);
+      setMessages((prev) => setDeliveryStatus(prev, clientMessageId, "sending"));
+      api
+        .post<WidgetMessage>(
+          `/api/v1/widget/conversations/${message.conversationId}/messages`,
+          { content: message.content, clientMessageId },
+          visitorToken,
+        )
+        .then((stored) => setMessages((prev) => mergeMessage(prev, stored)))
+        .catch(() => setMessages((prev) => setDeliveryStatus(prev, clientMessageId, "failed")))
+        .finally(() => inFlightRef.current.delete(clientMessageId));
+    },
+    [visitorToken],
+  );
+
   const sendMessage = useCallback(
     (content: string) => {
       if (!conversation || !visitorToken) return;
-      const clientMessageId = crypto.randomUUID();
-      setMessages((prev) => [
-        ...prev,
-        { id: clientMessageId, conversationId: conversation.id, clientMessageId, senderType: "VISITOR", messageType: "TEXT", content, createdAt: new Date().toISOString() },
-      ]);
-      api.post(`/api/v1/widget/conversations/${conversation.id}/messages`, { content, clientMessageId }, visitorToken).catch(() => undefined);
+      const message = createOptimisticMessage<WidgetMessage>(
+        { conversationId: conversation.id, senderType: "VISITOR", messageType: "TEXT", content, createdAt: new Date().toISOString() },
+        crypto.randomUUID(),
+      );
+      setMessages((prev) => [...prev, message]);
+      deliverMessage(message);
     },
-    [conversation, visitorToken],
+    [conversation, deliverMessage, visitorToken],
   );
+
+  /** Retry a failed message with its original clientMessageId. */
+  const resendMessage = useCallback(
+    (clientMessageId: string) => {
+      const message = messagesRef.current.find((m) => m.id === clientMessageId && m.deliveryStatus === "failed");
+      if (message) deliverMessage(message);
+    },
+    [deliverMessage],
+  );
+
+  /** Show a message whose first send already failed (e.g. the pre-chat message) as retryable. */
+  const addFailedMessage = useCallback((conversationId: string, content: string, clientMessageId: string) => {
+    setMessages((prev) =>
+      prev.some((m) => m.id === clientMessageId || m.clientMessageId === clientMessageId)
+        ? prev
+        : [
+            ...prev,
+            createOptimisticMessage<WidgetMessage>(
+              { conversationId, senderType: "VISITOR", messageType: "TEXT", content, createdAt: new Date().toISOString() },
+              clientMessageId,
+              "failed",
+            ),
+          ],
+    );
+  }, []);
+
+  useEffect(() => {
+    const goOnline = () => setBrowserOnline(true);
+    const goOffline = () => setBrowserOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  // Back online (or the socket reconnected): automatically retry whatever failed while we were away.
+  useEffect(() => {
+    if (!browserOnline || socketDropped) return;
+    for (const message of failedMessages(messagesRef.current)) deliverMessage(message);
+  }, [browserOnline, socketDropped, connected, deliverMessage]);
 
   const uploadImage = useCallback(
     (file: File, content: string) => {
@@ -489,6 +561,7 @@ export function useConversation(
     messages,
     lastIncomingReply,
     connected,
+    connectionLost: !browserOnline || socketDropped,
     presenceStatus,
     agentTyping,
     agentTypingName,
@@ -499,6 +572,8 @@ export function useConversation(
     agentHandling,
     canRequestAgent,
     sendMessage,
+    resendMessage,
+    addFailedMessage,
     uploadImage,
     requestAgent,
     closeConversation,
