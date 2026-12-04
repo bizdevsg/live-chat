@@ -3,6 +3,10 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Changed
+- Memperbarui `package.json`.
+
+## [0.31.0] - 2026-12-04
 ### Added
 - Menambahkan `apps/dashboard/public/assets/pwa-192.png`.
 - Menambahkan `apps/dashboard/public/assets/pwa-512.png`.
@@ -1831,7 +1835,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...v0.31.0
 [0.30.6]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...v0.30.6
 [0.30.5]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...v0.30.5
 [0.30.4]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...v0.30.4
