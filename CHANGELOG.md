@@ -4,6 +4,20 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Added
+- Menambahkan `apps/dashboard/public/assets/pwa-192.png`.
+- Menambahkan `apps/dashboard/public/assets/pwa-512.png`.
+- Menambahkan `apps/dashboard/public/assets/pwa-maskable-512.png`.
+- Menambahkan `apps/dashboard/public/manifest.webmanifest`.
+- Menambahkan `apps/dashboard/public/offline.html`.
+- Menambahkan `apps/dashboard/public/sw.js`.
+- Menambahkan `apps/dashboard/src/app/pwa-register.tsx`.
+
+### Changed
+- Memperbarui `apps/dashboard/src/app/layout.tsx`.
+- Memperbarui `package.json`.
+
+## [0.30.6] - 2026-11-20
+### Added
 - Menambahkan `docs/uat-fixes-2026-11-20.md`.
 
 ### Changed
@@ -1817,7 +1831,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...HEAD
+[0.30.6]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...v0.30.6
 [0.30.5]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...v0.30.5
 [0.30.4]: https://github.com/bizdevsg/live-chat/compare/v0.30.3...v0.30.4
 [0.30.3]: https://github.com/bizdevsg/live-chat/compare/v0.30.2...v0.30.3
