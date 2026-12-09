@@ -5,6 +5,7 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
+- Memperbarui `sdks/flutter/pubspec.yaml`.
 
 ## [0.31.1] - 2026-12-09
 - Belum ada perubahan terdeteksi.

@@ -1,6 +1,6 @@
 name: solidchat_flutter
 description: Ready-to-use native Flutter customer support chat UI for SolidChat.
-version: 0.17.0
+version: 0.17.1
 repository: https://github.com/bizdevsg/live-chat
 publish_to: none
 
