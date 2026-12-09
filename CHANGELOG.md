@@ -5,7 +5,9 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
-- Memperbarui `sdks/flutter/lib/src/solidchat_view.dart`.
+
+## [0.31.1] - 2026-12-09
+- Belum ada perubahan terdeteksi.
 
 ## [0.31.0] - 2026-12-04
 ### Added
@@ -1836,7 +1838,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.1...HEAD
+[0.31.1]: https://github.com/bizdevsg/live-chat/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...v0.31.0
 [0.30.6]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...v0.30.6
 [0.30.5]: https://github.com/bizdevsg/live-chat/compare/v0.30.4...v0.30.5
