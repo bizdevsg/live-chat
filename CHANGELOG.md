@@ -5,6 +5,7 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
+- Memperbarui `sdks/flutter/lib/src/solidchat_view.dart`.
 
 ## [0.31.0] - 2026-12-04
 ### Added

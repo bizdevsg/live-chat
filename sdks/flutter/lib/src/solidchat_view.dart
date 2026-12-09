@@ -167,16 +167,29 @@ class _SolidChatViewState extends State<SolidChatView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Akhiri percakapan?'),
+        backgroundColor: const Color(0xFF27272A),
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Akhiri percakapan?',
+          style: TextStyle(color: Color(0xFFFACC15)),
+        ),
         content: const Text(
           'Anda masih dapat melihat riwayat dan memulai percakapan baru.',
+          style: TextStyle(color: Color(0xFFE4E4E7)),
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFD4D4D8),
+            ),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFD4AF37),
+              foregroundColor: const Color(0xFF111111),
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Akhiri'),
           ),
