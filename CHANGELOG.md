@@ -5,6 +5,10 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
+
+## [0.31.3] - 2026-12-15
+### Changed
+- Memperbarui `package.json`.
 - Memperbarui `packages/ai-core/src/profit-guarantee.spec.ts`.
 - Memperbarui `packages/ai-core/src/profit-guarantee.ts`.
 
@@ -1847,7 +1851,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.2...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.3...HEAD
+[0.31.3]: https://github.com/bizdevsg/live-chat/compare/v0.31.2...v0.31.3
 [0.31.2]: https://github.com/bizdevsg/live-chat/compare/v0.31.1...v0.31.2
 [0.31.1]: https://github.com/bizdevsg/live-chat/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...v0.31.0
