@@ -756,3 +756,40 @@ describe("dropUnsupportedSentences keeps grounded figures (regression: cut-off '
     expect(result.droppedSentences).toEqual([]);
   });
 });
+
+describe("combined deposit + guarantee question reaches the model with the answer-first rule", () => {
+  it("includes the guarantee rule and the deposit evidence in the answer prompt", async () => {
+    const p = new OpenAiProvider({
+      apiKey: "test-key",
+      classifierModel: "m",
+      answerModel: "m",
+      reviewModel: "m",
+      summaryModel: "m",
+      suggestedReplyModel: "m",
+    } as never);
+    const respond = jest
+      .spyOn(p as any, "respond")
+      .mockResolvedValueOnce('{"answer":"Modal awal Akun Prime Rp5.000.000. Keuntungan tidak bisa dijamin dan trading berisiko rugi.","confidence":0.9,"handoffRequired":false}')
+      .mockResolvedValue('{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.9,"handoffRequired":false}');
+
+    const result = await p.generateAnswer({
+      message: "oke makasih. terus modal awalnya berapa kak? kalau saya taro 5 juta sebulan bisa dapet untung berapa? dijamin gak?",
+      history: [],
+      language: "id",
+      intent: AiIntent.DEPOSIT,
+      evidence: [
+        { chunkId: "c1", documentId: "d1", title: "Akun Prime", version: 1, content: "Minimum setoran awal Akun Prime adalah IDR 5.000.000.", audience: "PUBLIC" },
+      ] as never,
+      aiName: "Solid Prime AI",
+      organizationName: "PT Solid Gold Berjangka",
+      systemPrompt: null,
+    } as never);
+
+    const answerSystemPrompt = String(respond.mock.calls[0]?.[1]);
+    expect(answerSystemPrompt).toContain("JAMINAN PROFIT");
+    expect(answerSystemPrompt).toContain("LEBIH DULU");
+    expect(answerSystemPrompt).toContain("Minimum setoran awal Akun Prime adalah IDR 5.000.000.");
+    expect(result.answer).toContain("Rp5.000.000");
+    expect(result.answer.startsWith("Namun")).toBe(false);
+  });
+});

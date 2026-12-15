@@ -1,4 +1,4 @@
-import { asksForProfitGuarantee, profitGuaranteeAnswer } from "./profit-guarantee";
+import { asksForProfitGuarantee, PROFIT_GUARANTEE_PROMPT_RULE, profitGuaranteeAnswer } from "./profit-guarantee";
 
 describe("asksForProfitGuarantee (UAT-13)", () => {
   it.each([
@@ -40,5 +40,19 @@ describe("profitGuaranteeAnswer", () => {
   });
   it("answers in English when the session language is English", () => {
     expect(profitGuaranteeAnswer("en")).toMatch(/no profit can be guaranteed/i);
+  });
+});
+
+describe("PROFIT_GUARANTEE_PROMPT_RULE for combined questions", () => {
+  it("tells the model to answer referenced data (e.g. modal awal) first, then the guarantee part", () => {
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/modal awal/i);
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/LEBIH DULU/);
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/jangan membuka jawaban dengan 'Namun'/i);
+  });
+
+  it("still forbids percentages and 'info belum tersedia' for the guarantee part", () => {
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/TIDAK ADA jaminan/);
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/jangan menyebut persentase/i);
+    expect(PROFIT_GUARANTEE_PROMPT_RULE).toMatch(/JANGAN menjawab 'informasi belum tersedia'/);
   });
 });
