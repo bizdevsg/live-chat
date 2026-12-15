@@ -3,6 +3,10 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Changed
+- Memperbarui `package.json`.
+
+## [0.31.7] - 2026-12-15
 ### Added
 - Menambahkan `apps/widget/src/lib/scroll.test.ts`.
 - Menambahkan `apps/widget/src/lib/scroll.ts`.
@@ -1878,7 +1882,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.6...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.7...HEAD
+[0.31.7]: https://github.com/bizdevsg/live-chat/compare/v0.31.6...v0.31.7
 [0.31.6]: https://github.com/bizdevsg/live-chat/compare/v0.31.5...v0.31.6
 [0.31.5]: https://github.com/bizdevsg/live-chat/compare/v0.31.4...v0.31.5
 [0.31.4]: https://github.com/bizdevsg/live-chat/compare/v0.31.3...v0.31.4
