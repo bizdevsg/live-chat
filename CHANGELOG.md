@@ -5,6 +5,10 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
+
+## [0.31.10] - 2026-12-15
+### Changed
+- Memperbarui `package.json`.
 - Memperbarui `packages/ai-core/src/providers/openai-provider.spec.ts`.
 - Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
 
@@ -1905,7 +1909,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.9...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.10...HEAD
+[0.31.10]: https://github.com/bizdevsg/live-chat/compare/v0.31.9...v0.31.10
 [0.31.9]: https://github.com/bizdevsg/live-chat/compare/v0.31.8...v0.31.9
 [0.31.8]: https://github.com/bizdevsg/live-chat/compare/v0.31.7...v0.31.8
 [0.31.7]: https://github.com/bizdevsg/live-chat/compare/v0.31.6...v0.31.7
