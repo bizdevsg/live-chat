@@ -250,19 +250,18 @@ describe("OpenAiProvider", () => {
     expect(respondSpy).toHaveBeenCalledTimes(5);
   });
 
-  it("refuses to return a numeric P/L result when required inputs are missing", async () => {
+  it("never asks the customer for lots/nights and never returns an unverified figure when the review stays invalid", async () => {
     const provider = createProvider();
-    jest
-      .spyOn(provider as any, "respond")
-      .mockResolvedValueOnce('{"answer":"P/L Anda kemungkinan sekitar 1000.","confidence":0.82,"handoffRequired":false}')
-      .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":""}',
-      )
-      // Revision pass: still cannot be computed without n Lot, so the customer is asked for it.
-      .mockResolvedValueOnce('{"answer":"P/L Anda kemungkinan sekitar 1000.","confidence":0.82,"handoffRequired":false}')
-      .mockResolvedValueOnce(
-        '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":""}',
-      );
+    const invalidReview =
+      '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["n Lot"],"omittedFactors":[],"expression":"","statedResult":"1000","verifiedResult":""}';
+    jest.spyOn(provider as any, "respond").mockImplementation(async (...args: unknown[]) => {
+      const schema = args[3] as { name?: string } | undefined;
+      if (schema?.name === "calculation_review") return invalidReview;
+      if (schema?.name === "grounding_review") {
+        return '{"fabricatedClaims":["P/L Anda kemungkinan sekitar 1000"],"grounded":false,"revisedAnswer":"","confidence":0.5,"handoffRequired":false}';
+      }
+      return '{"answer":"P/L Anda kemungkinan sekitar 1000.","confidence":0.82,"handoffRequired":false}';
+    });
 
     const result = await provider.generateAnswer({
       ...baseInput,
@@ -280,9 +279,44 @@ describe("OpenAiProvider", () => {
       ],
     });
 
-    expect(result.handoffRequired).toBe(false);
-    expect(result.answer).toContain("n Lot");
     expect(result.answer).not.toContain("kemungkinan sekitar 1000");
+    expect(result.answer).not.toMatch(/belum bisa menghitung|sebutkan|jumlah lot|jumlah malam/i);
+  });
+
+  it.each([
+    "kalau gold 0,5 lot di akun mini nginep 1 malam biayanya berapa kak?",
+    "kalau langsung top up 15 juta sekali transfer bisa gak kak? jadi berapa dolar?",
+  ])("never returns the 'belum bisa menghitungnya' template: %s", async (message) => {
+    const provider = createProvider();
+    const reviewer =
+      '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":[],"omittedFactors":[],"expression":"","statedResult":"","verifiedResult":""}';
+    jest.spyOn(provider as any, "respond").mockImplementation(async (...args: unknown[]) => {
+      const schema = args[3] as { name?: string } | undefined;
+      if (schema?.name === "calculation_review") return reviewer;
+      if (schema?.name === "grounding_review") {
+        return '{"fabricatedClaims":[],"grounded":true,"revisedAnswer":"","confidence":0.9,"handoffRequired":false}';
+      }
+      return '{"answer":"Biaya menginap Gold 0,5 lot untuk 1 malam mengikuti tarif rollover di referensi.","confidence":0.8,"handoffRequired":false}';
+    });
+
+    const result = await provider.generateAnswer({
+      ...baseInput,
+      message,
+      intent: AiIntent.GENERAL_INQUIRY,
+      evidence: [
+        {
+          chunkId: "chunk_1",
+          documentId: "doc_1",
+          title: "Biaya",
+          version: 1,
+          content: "Biaya menginap Gold 0,5 lot untuk 1 malam mengikuti tarif rollover. Fixed rate 1 USD = IDR 10.000.",
+          audience: "PUBLIC",
+        },
+      ],
+    });
+
+    expect(result.answer).not.toMatch(/belum bisa menghitung|angka yang dipakai|jumlah malam menginap/i);
+    expect(result.answer.trim().length).toBeGreaterThan(0);
   });
 
   it("corrects a USD top-up conversion from the fixed rate in the knowledge base", async () => {

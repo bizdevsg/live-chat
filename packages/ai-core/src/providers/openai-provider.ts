@@ -194,11 +194,6 @@ export function asksForResultEstimate(message: string): boolean {
   return /\b(?:untung|keuntungan|profit|cuan|laba|return)\b[^.!\n]{0,30}\bberapa\b|\bberapa\b[^.!\n]{0,30}\b(?:untung|keuntungan|profit|cuan|laba)\b|\b(?:dapat|dapet)\b[^.!\n]{0,20}\bberapa\b[^.!\n]{0,20}\b(?:sebulan|seminggu|sehari|per\s+bulan|per\s+hari|setahun)\b|\bbalik\s+modal\b|\bdijamin\b/i.test(message);
 }
 
-/** Missing-input hints that would ask the customer for a profit percentage/target must never reach them. */
-function isProfitTargetInput(item: string): boolean {
-  return /(?:persen|persentase|%|target|keuntungan|untung|profit|cuan|laba|return|hasil)/i.test(item);
-}
-
 /**
  * Removes the sentences of `answer` that contain a claim the grounding reviewer rejected (same text,
  * or the same figure). Returns how many were dropped so callers can tell "nothing identified" apart.
@@ -984,38 +979,16 @@ export class OpenAiProvider implements AiProvider {
         if (!revisionInstruction) {
           return this.generateAnswer(
             input,
-            "Perhitungan sebelumnya tidak valid; jangan gunakan hasilnya. Hitung ulang langkah demi langkah dari rumus resmi di dokumen referensi dengan angka dari customer (desimal koma = titik desimal, 0,1 lot = 0.1 lot). Bila ada variabel opsional yang tidak disebut customer (misalnya jumlah malam menginap), tampilkan hasil untuk skenario berlabel (buka-tutup/0 malam dan 1 malam) dan jangan menolak menghitung. Minta data hanya bila variabel itu benar-benar tidak bisa dibuat skenarionya.",
+            "Perhitungan sebelumnya tidak valid; jangan gunakan hasilnya. Hitung ulang langkah demi langkah dari rumus resmi di dokumen referensi dengan angka dari customer (desimal koma = titik desimal, 0,1 lot = 0.1 lot). Bila ada variabel opsional yang tidak disebut customer (misalnya jumlah malam menginap), tampilkan hasil untuk skenario berlabel (buka-tutup/0 malam dan 1 malam) dan jangan menolak menghitung. Jangan meminta customer menyebutkan angka tambahan; bila ada variabel yang tidak diketahui, tulis asumsi skenarionya dengan jelas.",
           );
         }
-        // Never show reviewer/internal wording to the customer: ask for exactly the missing values.
-        const allMissing = calculationReview.missingInputs.map((item) => item.trim()).filter(Boolean);
-        // Never ask the customer for a profit percentage/target. If that is all the reviewer wants,
-        // this was not a calculation at all: keep the AI's own (policy-compliant) answer.
-        const missing = allMissing.filter((item) => !isProfitTargetInput(item)).slice(0, 3);
-        if (allMissing.length > 0 && missing.length === 0 && draft.answer.trim()) {
-          return {
-            answer: draft.answer,
-            confidence: Math.min(draft.confidence, 0.6),
-            intent: input.intent,
-            handoffRequired: false,
-            handoffReason: undefined,
-            sources,
-          };
-        }
-        const english = input.language.trim().toLowerCase().startsWith("en");
-        return {
-          answer: english
-            ? `I couldn't work out an exact figure yet. Could you tell me ${missing.length > 0 ? missing.join(", ") : "the amounts to use (for example lots and number of nights)"}?`
-            : `Maaf kak, saya belum bisa menghitungnya dengan pas. Boleh kakak sebutkan ${missing.length > 0 ? missing.join(", ") : "angka yang dipakai (misalnya jumlah lot dan jumlah malam menginap)"}?`,
-          confidence: Math.min(draft.confidence, 0.6),
-          intent: input.intent,
-          handoffRequired: false,
-          handoffReason: undefined,
-          sources,
-        };
+        // Still unverified after the revision pass. Never turn that into a question for the customer
+        // (no "sebutkan jumlah lot/malam" template): carry on to the grounding review with no verified
+        // figures, so any computed number the knowledge base does not support is dropped there.
+        console.log(`[OpenAiProvider] calculationReview still invalid after revision; continuing to grounding missing=${JSON.stringify(calculationReview.missingInputs)}`);
+      } else {
+        verifiedCalculationNumbers = new Set(extractNumbers(calculationReview.verifiedResult));
       }
-
-      verifiedCalculationNumbers = new Set(extractNumbers(calculationReview.verifiedResult));
     }
 
     // Grounding review — a second, independent pass whose only job is to check the draft
