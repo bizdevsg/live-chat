@@ -127,22 +127,16 @@ function customerMessageForGeneration(message: string): string {
   return `[Required response language: ${outputLanguage}]\nCustomer message: ${message}`;
 }
 
-/** Short topic phrase taken from the customer's question, or null when it can't be extracted cleanly. */
-function topicFromMessage(message: string): string | null {
-  const topic = message
-    .trim()
-    .replace(/[?!.\s]+$/g, "")
-    .replace(/\s+(?:itu\s+)?(?:berapa|gimana|bagaimana|apa|apakah|kenapa|ya|dong|sih|kak)$/i, "")
-    .replace(/[?!.\s]+$/g, "")
-    .trim();
-  return topic.length >= 3 && topic.length <= 60 && !/[\r\n]/.test(topic) ? topic : null;
-}
-
-function noAnswerFallback(language: string, message = ""): string {
-  const topic = topicFromMessage(message);
+/**
+ * Fixed reply when the knowledge base has nothing for the question. It deliberately does NOT echo
+ * the customer's wording back: splicing their raw question into "info tentang …" produced broken
+ * sentences such as "info tentang Bisa trading Bitcoin gak di sini belum tersedia".
+ * `_message` stays in the signature so existing callers don't change.
+ */
+function noAnswerFallback(language: string, _message = ""): string {
   return language.trim().toLowerCase().startsWith("en")
-    ? `I’m sorry, information about ${topic ?? "what you asked"} is not available to me at the moment. Would you like me to connect you with our team for further assistance?`
-    : `Maaf kak, info tentang ${topic ?? "yang kakak tanyakan"} belum tersedia buat saya saat ini. Mau saya hubungkan ke petugas kami supaya dibantu lebih lanjut?`;
+    ? "I’m sorry, I don’t have information on that at the moment. Would you like me to connect you with our team for further assistance?"
+    : "Maaf kak, untuk hal itu saya belum punya informasinya saat ini. Mau saya hubungkan ke petugas kami supaya dibantu lebih lanjut?";
 }
 
 /**
@@ -161,11 +155,28 @@ function formatHistoryForPrompt(history: ChatTurn[]): string {
  * malam menginap" and never states the commission.
  */
 export function needsCalculationReview(message: string, draftAnswer: string): boolean {
+  // Estimates of profit and guarantees of results have no official formula: they are policy
+  // questions ("no guarantee, trading is risky"), never a calculation. Keep them out of the
+  // calculation reviewer, which otherwise asks the customer for a profit percentage.
+  if (asksForResultEstimate(message)) return false;
   const calculationLanguage =
     /(?:hitung|kalkulasi|perhitung|jadi\s+berapa|total\s+(?:biaya|komisi|fee)|setara|konversi|kurs|rate|profit|loss|p\/?l|contract\s+size|selisih|margin\s+yang\s+dibutuhkan)/i;
+  // A bare number is not enough: it must sit next to an official cost/conversion topic.
+  const officialCostTopic = /(?:komisi|fee|biaya|rollover|swap|kurs|konversi|margin|setara|top\s?up|deposit|lot)/i;
   const numericInput = /\d|(?:rp|idr|usd|\$)\s*\d/i.test(message);
   const numericOutput = /\d/.test(draftAnswer);
-  return calculationLanguage.test(message) || (numericInput && numericOutput);
+  return calculationLanguage.test(message) || (numericInput && numericOutput && officialCostTopic.test(message));
+}
+
+/** "untung berapa", "dapat berapa sebulan", "dijamin gak", "balik modal kapan" and profit-guarantee asks. */
+export function asksForResultEstimate(message: string): boolean {
+  if (asksForProfitGuarantee(message)) return true;
+  return /\b(?:untung|keuntungan|profit|cuan|laba|return)\b[^.!\n]{0,30}\bberapa\b|\bberapa\b[^.!\n]{0,30}\b(?:untung|keuntungan|profit|cuan|laba)\b|\b(?:dapat|dapet)\b[^.!\n]{0,20}\bberapa\b[^.!\n]{0,20}\b(?:sebulan|seminggu|sehari|per\s+bulan|per\s+hari|setahun)\b|\bbalik\s+modal\b|\bdijamin\b/i.test(message);
+}
+
+/** Missing-input hints that would ask the customer for a profit percentage/target must never reach them. */
+function isProfitTargetInput(item: string): boolean {
+  return /(?:persen|persentase|%|target|keuntungan|untung|profit|cuan|laba|return|hasil)/i.test(item);
 }
 
 function escapeRegExp(value: string) {
@@ -922,7 +933,20 @@ export class OpenAiProvider implements AiProvider {
           );
         }
         // Never show reviewer/internal wording to the customer: ask for exactly the missing values.
-        const missing = calculationReview.missingInputs.map((item) => item.trim()).filter(Boolean).slice(0, 3);
+        const allMissing = calculationReview.missingInputs.map((item) => item.trim()).filter(Boolean);
+        // Never ask the customer for a profit percentage/target. If that is all the reviewer wants,
+        // this was not a calculation at all: keep the AI's own (policy-compliant) answer.
+        const missing = allMissing.filter((item) => !isProfitTargetInput(item)).slice(0, 3);
+        if (allMissing.length > 0 && missing.length === 0 && draft.answer.trim()) {
+          return {
+            answer: draft.answer,
+            confidence: Math.min(draft.confidence, 0.6),
+            intent: input.intent,
+            handoffRequired: false,
+            handoffReason: undefined,
+            sources,
+          };
+        }
         const english = input.language.trim().toLowerCase().startsWith("en");
         return {
           answer: english

@@ -1,5 +1,5 @@
 import { AiIntent } from "@solidchat/shared";
-import { OpenAiProvider } from "./openai-provider";
+import { OpenAiProvider, needsCalculationReview } from "./openai-provider";
 
 describe("OpenAiProvider", () => {
   function createProvider() {
@@ -568,5 +568,66 @@ describe("OpenAiProvider", () => {
       await expect(provider.createEmbedding({ text: "halo" })).resolves.toEqual([0.1, 0.2]);
       expect(embedSpy).toHaveBeenCalledWith({ model: "bge-m3", input: "halo" });
     });
+  });
+});
+
+describe("needsCalculationReview: profit estimates are not calculations", () => {
+  const draftWithNumbers = "Modal awal untuk membuka akun adalah Rp 5.000.000.";
+
+  it.each([
+    "modalnya berapa? kalau saya taro 5 juta sebulan bisa dapet untung berapa? dijamin gak?",
+    "kalau deposit 5 juta dapat berapa sebulan?",
+    "5 juta bisa balik modal kapan?",
+    "dijamin untung gak kalau taruh 10 juta?",
+  ])("does not send to the calculation reviewer: %s", (message) => {
+    expect(needsCalculationReview(message, draftWithNumbers)).toBe(false);
+  });
+
+  it.each([
+    "komisi 2 lot emas berapa?",
+    "top up 2095000 jadi berapa USD?",
+    "rollover 1 lot per malam berapa?",
+    "margin 0,1 lot emas berapa?",
+    "5 juta setara berapa USD?",
+  ])("still reviews official cost/conversion questions: %s", (message) => {
+    expect(needsCalculationReview(message, "Hasilnya 150")).toBe(true);
+  });
+
+  it("does not trigger on a bare number without a cost or conversion topic", () => {
+    expect(needsCalculationReview("saya mau daftar, umur saya 30", "Silakan daftar di 3 langkah.")).toBe(false);
+  });
+});
+
+describe("calculation reviewer never asks the customer for a profit percentage", () => {
+  const evidence = [{ chunkId: "c1", documentId: "d1", title: "Akun", version: 1, content: "Margin awal IDR 5.000.000.", audience: "PUBLIC" }];
+  const reviewAskingForProfitPercent =
+    '{"calculationNeeded":true,"calculationValid":false,"assumptionsDetected":true,"missingInputs":["persentase keuntungan"],"omittedFactors":[],"expression":"","statedResult":"","verifiedResult":""}';
+
+  it("keeps the AI's own answer instead of asking for a profit percentage", async () => {
+    const provider = new OpenAiProvider({
+      apiKey: "test-key",
+      classifierModel: "m",
+      answerModel: "m",
+      reviewModel: "m",
+      summaryModel: "m",
+      suggestedReplyModel: "m",
+    } as never);
+    jest
+      .spyOn(provider as any, "respond")
+      .mockResolvedValueOnce('{"answer":"Modal awal 5 juta. Keuntungan tidak bisa dijamin dan trading berisiko rugi.","confidence":0.9,"handoffRequired":false}')
+      .mockResolvedValue(reviewAskingForProfitPercent);
+
+    const result = await provider.generateAnswer({
+      message: "taro 5 juta dapat 3 juta gak?",
+      history: [],
+      language: "id",
+      intent: AiIntent.GENERAL_INQUIRY,
+      evidence: evidence as never,
+      aiName: "Solid Prime AI",
+      organizationName: "PT Solid Gold Berjangka",
+      systemPrompt: null,
+    } as never);
+
+    expect(result.answer).not.toMatch(/persentase|belum bisa menghitung/i);
   });
 });
