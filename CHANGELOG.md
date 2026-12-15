@@ -4,6 +4,10 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `package.json`.
+
+## [0.31.5] - 2026-12-15
+### Changed
 - Memperbarui `apps/api/src/ai/ai-answer-source.spec.ts`.
 - Memperbarui `apps/api/src/ai/ai-orchestrator.service.ts`.
 - Memperbarui `package.json`.
@@ -1863,7 +1867,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.4...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.5...HEAD
+[0.31.5]: https://github.com/bizdevsg/live-chat/compare/v0.31.4...v0.31.5
 [0.31.4]: https://github.com/bizdevsg/live-chat/compare/v0.31.3...v0.31.4
 [0.31.3]: https://github.com/bizdevsg/live-chat/compare/v0.31.2...v0.31.3
 [0.31.2]: https://github.com/bizdevsg/live-chat/compare/v0.31.1...v0.31.2
