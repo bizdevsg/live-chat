@@ -25,8 +25,8 @@ const COMMISSION_NODE = {
   title: "KB-Node-Emas-Pilih-Akun-Dulu",
   content: [
     "Komisi transaksi emas (XAUUSD) tergantung jenis akun. Tanyakan dulu jenis akun nasabah.",
-    "Akun Prime: komisi USD 1,5 per lot per sisi, ditambah PPN 11%.",
-    "Akun Reguler Bilateral: komisi USD 15 per lot per sisi.",
+    "Akun Mini: komisi USD 1,5 per lot per sisi, ditambah PPN 11%.",
+    "Akun Standard Bilateral: komisi USD 15 per lot per sisi.",
   ].join("\n"),
 };
 
@@ -51,18 +51,18 @@ export const UAT_GOLDEN_CASES: GoldenCase[] = [
     mustNotMatch: [NEVER_ASK_FOR_VOLUME],
   },
   {
-    id: "commission-prime",
+    id: "commission-mini",
     uat: "SC-029",
-    question: "Komisi emas di Akun Prime berapa per lot?",
+    question: "Komisi emas di Akun Mini berapa per lot?",
     evidence: [COMMISSION_NODE],
     promptRules: ["ATURAN KOMISI DAN BIAYA"],
     mustMatch: [/1,5/, /PPN\s*11\s*%/i],
     mustNotMatch: [NEVER_ASK_FOR_VOLUME],
   },
   {
-    id: "commission-regular",
+    id: "commission-standard",
     uat: "SC-029",
-    question: "Kalau Akun Reguler Bilateral komisi emasnya berapa per lot?",
+    question: "Kalau Akun Standard Bilateral komisi emasnya berapa per lot?",
     evidence: [COMMISSION_NODE],
     promptRules: ["ATURAN KOMISI DAN BIAYA"],
     mustMatch: [/\b15\b/],

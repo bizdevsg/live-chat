@@ -593,6 +593,22 @@ describe("needsCalculationReview: profit estimates are not calculations", () => 
     expect(needsCalculationReview(message, "Hasilnya 150")).toBe(true);
   });
 
+  it.each([
+    "komisi 2 lot akun micro berapa?",
+    "margin 0,05 lot emas di akun micro berapa?",
+    "komisi 0,01 lot akun mini berapa?",
+  ])("handles the Akun Micro lot range like any other cost question: %s", (message) => {
+    expect(needsCalculationReview(message, "Hasilnya 150")).toBe(true);
+  });
+
+  it.each([
+    "komisi 2 lot emas berapa dan apakah aman?",
+    "hitung margin 0,1 lot, terus gimana cara daftarnya?",
+    "rollover 1 lot per malam berapa? sama produk apa saja yang bisa ditrading?",
+  ])("leaves a mixed calculation + other question to the normal answer: %s", (message) => {
+    expect(needsCalculationReview(message, "Hasilnya 150")).toBe(false);
+  });
+
   it("does not trigger on a bare number without a cost or conversion topic", () => {
     expect(needsCalculationReview("saya mau daftar, umur saya 30", "Silakan daftar di 3 langkah.")).toBe(false);
   });

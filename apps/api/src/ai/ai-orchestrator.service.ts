@@ -1,5 +1,12 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
-import { asksForProfitGuarantee, extractCustomerServiceQuery, PROFIT_GUARANTEE_RETRIEVAL_HINT, stripConversationalFiller } from "@solidchat/ai-core";
+import {
+  asksForProfitGuarantee,
+  extractCustomerServiceQuery,
+  normalizeAccountNames,
+  PROFIT_GUARANTEE_RETRIEVAL_HINT,
+  stripConversationalFiller,
+  stripLegacyAccountNames,
+} from "@solidchat/ai-core";
 import {
   DEFAULT_CONFIDENCE_THRESHOLD,
   ErrorCode,
@@ -83,8 +90,10 @@ export function fallbackHandoffReply(action: string): string {
 }
 
 const ACCOUNT_SCOPE_PATTERNS: Array<{ scope: string; pattern: RegExp }> = [
-  { scope: "Akun Reguler", pattern: /\b(?:akun|account)\s+(?:reguler|regular)\b|\b(?:reguler|regular)\s+account\b/i },
-  { scope: "Akun Mini (Akun Prime)", pattern: /\b(?:akun|account)\s+(?:mini|prime)\b|\b(?:mini|prime)\s+account\b/i },
+  // Old names (reguler/regular, prime) are still recognised: they map to the renamed accounts.
+  { scope: "Akun Standard", pattern: /\b(?:akun|account)\s+(?:standard|standar|reguler|regular)\b|\b(?:standard|standar|reguler|regular)\s+account\b/i },
+  { scope: "Akun Mini", pattern: /\b(?:akun|account)\s+(?:mini|prime)\b|\b(?:mini|prime)\s+account\b/i },
+  { scope: "Akun Micro", pattern: /\b(?:akun|account)\s+micro\b|\bmicro\s+account\b/i },
 ];
 
 function accountScopeOf(text: string): string | null {
@@ -99,7 +108,7 @@ function accountScopeOf(text: string): string | null {
 }
 
 /**
- * The account type (Akun Mini/Prime vs Akun Reguler) the customer has been talking about, when the
+ * The account type (Akun Micro, Akun Mini or Akun Standard) the customer has been talking about, when the
  * latest message doesn't name one itself. Without it, a standalone follow-up such as "1 lot minyak
  * berapa barel?" retrieves whichever account's spec chunk ranks highest and the AI answers with the
  * other account's numbers. Only the customer's own turns count, newest first, so an AI answer that
@@ -145,7 +154,8 @@ export function formatAnswerForCustomer(answer: string, sources: KnowledgeSource
   for (const content of evidenceText) {
     for (const url of content.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []) allowedUrls.add(url.replace(/[.,;!?]+$/, ""));
   }
-  const safeAnswer = answer
+  // Code-built and model-written text must never show the retired account names.
+  const safeAnswer = stripLegacyAccountNames(answer)
     .replace(/\[([^\]]+)]\((https?:\/\/[^\s)]+)\)/gi, (_match, label: string, url: string) =>
       allowedUrls.has(url) ? `${label}: ${url}` : label,
     )
@@ -242,7 +252,7 @@ export class AiOrchestratorService {
       throw new ApiException(ErrorCode.SITE_NOT_FOUND, "Site tidak ditemukan untuk organization ini.");
     }
 
-    const trimmedMessage = message.trim();
+    const trimmedMessage = normalizeAccountNames(message.trim());
     const history: ChatTurn[] = [];
     try {
       const { provider, config, model } = await this.aiProviderFactory.getProviderForSite(site.id);
@@ -393,12 +403,15 @@ export class AiOrchestratorService {
       if (targetIndex < 0) return;
       ordered.splice(targetIndex + 1);
     }
-    const lastVisitorMessage = [...ordered].reverse().find((m) => m.senderType === SenderType.VISITOR || m.senderType === SenderType.CUSTOMER);
-    if (!lastVisitorMessage) return;
+    const lastVisitorRaw = [...ordered].reverse().find((m) => m.senderType === SenderType.VISITOR || m.senderType === SenderType.CUSTOMER);
+    if (!lastVisitorRaw) return;
+    // Retired account names are rewritten for search and for the model only; the stored message
+    // keeps the customer's original wording.
+    const lastVisitorMessage = { ...lastVisitorRaw, content: normalizeAccountNames(lastVisitorRaw.content) };
 
     const history: ChatTurn[] = ordered.map((m) => ({
       senderType: m.senderType as ChatTurn["senderType"],
-      content: m.content,
+      content: normalizeAccountNames(m.content),
       createdAt: m.createdAt.toISOString(),
     }));
 
@@ -713,7 +726,7 @@ ${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
     const messages = await this.prisma.message.findMany({ where: { conversationId, deletedAt: null }, orderBy: { createdAt: "asc" } });
     const history: ChatTurn[] = messages.map((m) => ({
       senderType: m.senderType as ChatTurn["senderType"],
-      content: m.content,
+      content: normalizeAccountNames(m.content),
       createdAt: m.createdAt.toISOString(),
     }));
     const lastVisitorMessage = [...messages].reverse().find((m) => m.senderType === SenderType.VISITOR || m.senderType === SenderType.CUSTOMER);
@@ -721,7 +734,7 @@ ${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
     const { provider, config, model } = await this.aiProviderFactory.getProviderForSite(conversation.siteId);
     const [evidence, answerPrompt, site, agent] = await Promise.all([
       lastVisitorMessage
-        ? this.retrieval.retrieveForAgent(conversation.siteId, lastVisitorMessage.content, {
+        ? this.retrieval.retrieveForAgent(conversation.siteId, normalizeAccountNames(lastVisitorMessage.content), {
             organizationId: conversation.organizationId,
             siteId: conversation.siteId,
             conversationId,

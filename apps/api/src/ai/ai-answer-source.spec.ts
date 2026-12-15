@@ -61,25 +61,42 @@ describe("account scope carried into retrieval", () => {
   it("keeps Akun Mini for a follow-up that doesn't name the account (QA 2026-12-14 #6)", () => {
     const history = [
       turn("VISITOR", "Produk apa saja yang bisa ditradingkan di akun mini?"),
-      turn("AI", "Di Akun Mini (Akun Prime) ada Gold dan Brent Oil."),
+      turn("AI", "Di Akun Mini ada Gold dan Brent Oil."),
       turn("VISITOR", "Margin per lot buat emas berapa?"),
     ];
-    expect(inferAccountScope("1 lot minyak itu berapa barel?", history)).toBe("Akun Mini (Akun Prime)");
+    expect(inferAccountScope("1 lot minyak itu berapa barel?", history)).toBe("Akun Mini");
   });
 
-  it("follows the customer when they switch to Akun Reguler", () => {
-    const history = [turn("VISITOR", "Fee akun mini berapa?"), turn("VISITOR", "Kalau akun reguler marginnya berapa?")];
-    expect(inferAccountScope("Jam tradingnya kapan?", history)).toBe("Akun Reguler");
+  it("follows the customer when they switch to Akun Standard", () => {
+    const history = [turn("VISITOR", "Fee akun mini berapa?"), turn("VISITOR", "Kalau akun standard marginnya berapa?")];
+    expect(inferAccountScope("Jam tradingnya kapan?", history)).toBe("Akun Standard");
+  });
+
+  it("still recognises the retired names and maps them to the renamed accounts", () => {
+    expect(inferAccountScope("Jam tradingnya kapan?", [turn("VISITOR", "akun reguler marginnya?")])).toBe("Akun Standard");
+    expect(inferAccountScope("Jam tradingnya kapan?", [turn("VISITOR", "akun prime feenya?")])).toBe("Akun Mini");
+  });
+
+  it("recognises Akun Micro", () => {
+    expect(inferAccountScope("Lot minimalnya berapa?", [turn("VISITOR", "Setoran akun micro berapa?")])).toBe("Akun Micro");
   });
 
   it("ignores an account named only in an AI answer", () => {
-    const history = [turn("VISITOR", "1 lot minyak berapa barel?"), turn("AI", "Di Akun Reguler 1.000 barel.")];
+    const history = [turn("VISITOR", "1 lot minyak berapa barel?"), turn("AI", "Di Akun Standard 1.000 barel.")];
     expect(inferAccountScope("Margin emasnya berapa?", history)).toBeNull();
   });
 
   it("adds nothing when the latest message already names the account", () => {
     const history = [turn("VISITOR", "Produk di akun mini apa saja?")];
-    expect(inferAccountScope("Kalau akun reguler komisinya berapa?", history)).toBeNull();
+    expect(inferAccountScope("Kalau akun standard komisinya berapa?", history)).toBeNull();
+  });
+});
+
+describe("retired account names never reach the customer", () => {
+  it("rewrites Akun Prime / Akun Reguler in the final answer", () => {
+    const text = formatAnswerForCustomer("Akun Prime setoran Rp5.000.000, Akun Mini (Akun Prime) sama, Akun Reguler Rp100.000.000.", [], false);
+    expect(text).toBe("Akun Mini setoran Rp5.000.000, Akun Mini sama, Akun Standard Rp100.000.000.");
+    expect(text).not.toMatch(/prime|reguler/i);
   });
 });
 

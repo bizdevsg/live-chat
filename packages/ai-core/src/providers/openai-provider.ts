@@ -159,6 +159,10 @@ export function needsCalculationReview(message: string, draftAnswer: string): bo
   // questions ("no guarantee, trading is risky"), never a calculation. Keep them out of the
   // calculation reviewer, which otherwise asks the customer for a profit percentage.
   if (asksForResultEstimate(message)) return false;
+  // A message that also asks something other than a calculation ("komisi 2 lot berapa dan apakah
+  // aman?") goes to the normal answer path: the calculation reviewer would judge the whole reply
+  // by the arithmetic alone.
+  if (asksNonCalculationQuestion(message)) return false;
   const calculationLanguage =
     /(?:hitung|kalkulasi|perhitung|jadi\s+berapa|total\s+(?:biaya|komisi|fee)|setara|konversi|kurs|rate|profit|loss|p\/?l|contract\s+size|selisih|margin\s+yang\s+dibutuhkan)/i;
   // A bare number is not enough: it must sit next to an official cost/conversion topic.
@@ -166,6 +170,22 @@ export function needsCalculationReview(message: string, draftAnswer: string): bo
   const numericInput = /\d|(?:rp|idr|usd|\$)\s*\d/i.test(message);
   const numericOutput = /\d/.test(draftAnswer);
   return calculationLanguage.test(message) || (numericInput && numericOutput && officialCostTopic.test(message));
+}
+
+/**
+ * True when some clause of the message is a question that is not about a calculation: it carries a
+ * question cue (apakah, gimana, aman, syarat, ...) but no number, cost topic or calculation word.
+ */
+export function asksNonCalculationQuestion(message: string): boolean {
+  const calculationCue =
+    /\d|hitung|kalkulasi|jadi\s+berapa|total|setara|konversi|kurs|rate|profit|loss|p\/?l|selisih|komisi|fee|biaya|rollover|swap|margin|top\s?up|\blot\b/i;
+  const questionCue =
+    /\b(?:apakah|apa|gimana|bagaimana|kenapa|mengapa|kapan|siapa|dimana|di\s+mana|aman|boleh|bisa|cara|syarat|legal|resmi|terdaftar|awasi|diawasi|produk|jam|modal|setoran|minimal|minimum|syariah|beda|bedanya|perbedaan)\b|\?/i;
+  const clauses = message
+    .split(/[?.!\n;,]|\b(?:dan|serta|terus|lalu|sama|plus)\b/i)
+    .map((clause) => clause.trim())
+    .filter((clause) => clause.length > 0);
+  return clauses.some((clause) => questionCue.test(clause) && !calculationCue.test(clause));
 }
 
 /** "untung berapa", "dapat berapa sebulan", "dijamin gak", "balik modal kapan" and profit-guarantee asks. */

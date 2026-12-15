@@ -3,8 +3,18 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Added
+- Menambahkan `packages/ai-core/src/account-names.spec.ts`.
+- Menambahkan `packages/ai-core/src/account-names.ts`.
+
 ### Changed
+- Memperbarui `apps/api/src/ai/ai-answer-source.spec.ts`.
+- Memperbarui `apps/api/src/ai/ai-orchestrator.service.ts`.
 - Memperbarui `package.json`.
+- Memperbarui `packages/ai-core/src/golden/uat-golden.ts`.
+- Memperbarui `packages/ai-core/src/index.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.spec.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
 
 ## [0.31.8] - 2026-12-15
 ### Changed
