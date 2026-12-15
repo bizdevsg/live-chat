@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
-import { asksForProfitGuarantee, extractCustomerServiceQuery, PROFIT_GUARANTEE_RETRIEVAL_HINT } from "@solidchat/ai-core";
+import { asksForProfitGuarantee, extractCustomerServiceQuery, PROFIT_GUARANTEE_RETRIEVAL_HINT, stripConversationalFiller } from "@solidchat/ai-core";
 import {
   DEFAULT_CONFIDENCE_THRESHOLD,
   ErrorCode,
@@ -80,6 +80,53 @@ export function fallbackHandoffReply(action: string): string {
     default:
       return EMPTY_ANSWER_FALLBACK;
   }
+}
+
+const ACCOUNT_SCOPE_PATTERNS: Array<{ scope: string; pattern: RegExp }> = [
+  { scope: "Akun Reguler", pattern: /\b(?:akun|account)\s+(?:reguler|regular)\b|\b(?:reguler|regular)\s+account\b/i },
+  { scope: "Akun Mini (Akun Prime)", pattern: /\b(?:akun|account)\s+(?:mini|prime)\b|\b(?:mini|prime)\s+account\b/i },
+];
+
+function accountScopeOf(text: string): string | null {
+  let best: { scope: string; index: number } | null = null;
+  for (const { scope, pattern } of ACCOUNT_SCOPE_PATTERNS) {
+    const global = new RegExp(pattern.source, "gi");
+    for (const match of text.matchAll(global)) {
+      if (!best || match.index! > best.index) best = { scope, index: match.index! };
+    }
+  }
+  return best?.scope ?? null;
+}
+
+/**
+ * The account type (Akun Mini/Prime vs Akun Reguler) the customer has been talking about, when the
+ * latest message doesn't name one itself. Without it, a standalone follow-up such as "1 lot minyak
+ * berapa barel?" retrieves whichever account's spec chunk ranks highest and the AI answers with the
+ * other account's numbers. Only the customer's own turns count, newest first, so an AI answer that
+ * happened to mention the other account can't flip the scope.
+ */
+export function inferAccountScope(message: string, history: ChatTurn[]): string | null {
+  if (accountScopeOf(message)) return null;
+  const customerTurns = history.filter((turn) => turn.senderType === "VISITOR" || turn.senderType === "CUSTOMER");
+  for (let i = customerTurns.length - 1; i >= 0; i -= 1) {
+    const scope = accountScopeOf(customerTurns[i]?.content ?? "");
+    if (scope) return scope;
+  }
+  return null;
+}
+
+/** Merges evidence lists in priority order, keeping the first occurrence of each chunk. */
+export function mergeKnowledgeEvidence<T extends { chunkId: string }>(...lists: T[][]): T[] {
+  const seen = new Set<string>();
+  const merged: T[] = [];
+  for (const list of lists) {
+    for (const item of list) {
+      if (seen.has(item.chunkId)) continue;
+      seen.add(item.chunkId);
+      merged.push(item);
+    }
+  }
+  return merged;
 }
 
 /** A second retrieval query is only useful when the latest message depends on earlier turns. */
@@ -422,15 +469,25 @@ export class AiOrchestratorService {
       const baseRetrievalQuery = classification.retrievalQuery?.trim() || extractCustomerServiceQuery(lastVisitorMessage.content, classification.intent);
       // A "guaranteed profit / no loss?" question must also pull the legitimacy & scam-awareness
       // article, which shares no keywords with the question itself (UAT item 13).
+      // Keep the account type the customer already set (e.g. "akun mini") on a follow-up that
+      // doesn't repeat it, so Akun Reguler numbers don't outrank the Akun Mini ones.
+      const accountScope = inferAccountScope(lastVisitorMessage.content, history);
+      const scopedRetrievalQuery = accountScope ? `${baseRetrievalQuery}\n${accountScope}` : baseRetrievalQuery;
       const focusedRetrievalQuery = asksForProfitGuarantee(lastVisitorMessage.content)
-        ? `${baseRetrievalQuery}
+        ? `${scopedRetrievalQuery}
 ${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
-        : baseRetrievalQuery;
+        : scopedRetrievalQuery;
       const contextualRetrievalQuery = [...history.slice(-6).map((turn) => turn.content), focusedRetrievalQuery]
         .filter(Boolean)
         .join("\n");
       const useContextualRetrieval = shouldUseContextualRetrieval(lastVisitorMessage.content, history);
-      const [marketEvidence, focusedKnowledgeEvidence, contextualKnowledgeEvidence] = await Promise.all([
+      // The classifier rewrites the question into `retrievalQuery` after reading the conversation, so
+      // after an earlier topic (e.g. legality) it can drift away from what was just asked and the
+      // legality hint above crowds out the real answer ("modal awal"). Always search with the
+      // customer's own words too (minus leading filler like "oke makasih") and merge the results.
+      const ownWordsQuery = stripConversationalFiller(lastVisitorMessage.content);
+      const searchOwnWords = ownWordsQuery.length > 0 && ownWordsQuery !== baseRetrievalQuery.trim();
+      const [marketEvidence, focusedKnowledgeEvidence, ownWordsKnowledgeEvidence, contextualKnowledgeEvidence] = await Promise.all([
         Promise.resolve(this.marketData.getRealtimePriceEvidence(lastVisitorMessage.content, history.map((turn) => turn.content).join("\n"))),
         this.retrieval.retrieveForCustomer(conversation.siteId, focusedRetrievalQuery, {
           tracking: {
@@ -440,6 +497,18 @@ ${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
             source: "CHAT",
           },
         }),
+        searchOwnWords
+          ? this.retrieval.retrieveForCustomer(conversation.siteId, ownWordsQuery, {
+              topK: 3,
+              includeFullContext: false,
+              tracking: {
+                organizationId: conversation.organizationId,
+                siteId: conversation.siteId,
+                conversationId,
+                source: "CHAT",
+              },
+            })
+          : Promise.resolve([]),
         useContextualRetrieval
           ? this.retrieval.retrieveForCustomer(conversation.siteId, contextualRetrievalQuery, {
               topK: 3,
@@ -453,11 +522,11 @@ ${PROFIT_GUARANTEE_RETRIEVAL_HINT}`
             })
           : Promise.resolve([]),
       ]);
-      const focusedChunkIds = new Set(focusedKnowledgeEvidence.map((item) => item.chunkId));
-      const knowledgeEvidence = [
-        ...focusedKnowledgeEvidence,
-        ...contextualKnowledgeEvidence.filter((item) => !focusedChunkIds.has(item.chunkId)),
-      ];
+      const knowledgeEvidence = mergeKnowledgeEvidence(
+        focusedKnowledgeEvidence,
+        ownWordsKnowledgeEvidence,
+        contextualKnowledgeEvidence,
+      );
       const evidence = [...marketEvidence, ...knowledgeEvidence];
 
       // Handoff decided by the classifier is checked against retrieval: the classifier never sees the

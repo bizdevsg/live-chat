@@ -11,6 +11,20 @@ const TECHNICAL_ARTIFACT_PATTERN =
 
 const MIXED_REQUEST_SPLIT_PATTERN = /\b(?:tapi|namun|sebelum itu|sebelumnya|before that|however|but)\b|[.!?;\n]+/i;
 
+/**
+ * Drops conversational filler from the start of a message ("oke makasih. terus ...") so the text
+ * used for knowledge search starts at the actual question. Only leading filler is removed, and the
+ * original message is returned unchanged if nothing meaningful would remain.
+ */
+export function stripConversationalFiller(message: string): string {
+  const normalized = message.replace(/\s+/g, " ").trim();
+  const filler = String.raw`(?:oke(?:y|e)?|ok(?:e|ay)?|siap|baik|sip|mantap|makasih|terima\s*kasih|thanks?|thx|nuhun|ya|iya|yaa|terus|lalu|kalau\s+begitu|btw|ngomong-ngomong|kak|min|dong|deh|nih)`;
+  // (?![a-z]) keeps "ya" from eating "yang" and "min" from eating "minimal".
+  const leading = new RegExp(String.raw`^(?:${filler}(?![a-z])[\s,.!?]*)+`, "i");
+  const stripped = normalized.replace(leading, "").trim();
+  return stripped.length >= 8 ? stripped : normalized;
+}
+
 export function hasCustomerServiceTopic(message: string): boolean {
   return CUSTOMER_SERVICE_TOPIC_PATTERN.test(message);
 }

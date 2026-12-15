@@ -631,3 +631,84 @@ describe("calculation reviewer never asks the customer for a profit percentage",
     expect(result.answer).not.toMatch(/persentase|belum bisa menghitung/i);
   });
 });
+
+describe("grounding rejection with evidence never falls back to 'no information' blindly", () => {
+  const evidence = [
+    { chunkId: "c1", documentId: "d1", title: "Akun Prime", version: 1, content: "Minimum setoran awal Akun Prime adalah IDR 5.000.000.", audience: "PUBLIC" },
+  ];
+  const rejecting = '{"fabricatedClaims":["akun syariah"],"grounded":false,"revisedAnswer":"","confidence":0.3,"handoffRequired":true}';
+
+  function provider() {
+    return new OpenAiProvider({
+      apiKey: "test-key",
+      classifierModel: "m",
+      answerModel: "m",
+      reviewModel: "m",
+      summaryModel: "m",
+      suggestedReplyModel: "m",
+    } as never);
+  }
+  function input(message: string) {
+    return {
+      message,
+      history: [],
+      language: "id",
+      intent: AiIntent.DEPOSIT,
+      evidence: evidence as never,
+      aiName: "Solid Prime AI",
+      organizationName: "PT Solid Gold Berjangka",
+      systemPrompt: null,
+    } as never;
+  }
+  const draftWithOneBadSentence =
+    '{"answer":"Minimum setoran awal Akun Prime adalah IDR 5.000.000. Kami juga punya akun syariah tanpa riba.","confidence":0.9,"handoffRequired":false}';
+
+  it("keeps the supported sentences and drops only the rejected claim", async () => {
+    const p = provider();
+    jest
+      .spyOn(p as any, "respond")
+      .mockResolvedValueOnce(draftWithOneBadSentence)
+      .mockResolvedValueOnce(rejecting)
+      .mockResolvedValueOnce(draftWithOneBadSentence)
+      .mockResolvedValueOnce(rejecting);
+
+    const result = await p.generateAnswer(input("modal awal akun prime apa saja"));
+
+    expect(result.answer).toContain("5.000.000");
+    expect(result.answer).not.toMatch(/syariah/i);
+    expect(result.answer).not.toMatch(/belum punya informasinya/i);
+    expect(result.handoffRequired).toBe(false);
+  });
+
+  it("answers a guarantee question with the no-guarantee policy when nothing supported is left", async () => {
+    const p = provider();
+    const onlyBad = '{"answer":"Dijamin akun syariah untung besar.","confidence":0.9,"handoffRequired":false}';
+    jest
+      .spyOn(p as any, "respond")
+      .mockResolvedValueOnce(onlyBad)
+      .mockResolvedValueOnce(rejecting)
+      .mockResolvedValueOnce(onlyBad)
+      .mockResolvedValueOnce(rejecting);
+
+    const result = await p.generateAnswer(input("untung berapa? dijamin gak?"));
+
+    expect(result.answer).toMatch(/tidak ada jaminan/i);
+    expect(result.answer).not.toMatch(/belum punya informasinya/i);
+  });
+
+  it("still uses the fixed fallback when the rejected claim cannot be located in the draft", async () => {
+    const p = provider();
+    const unlocatable = '{"fabricatedClaims":["karangan lain sama sekali"],"grounded":false,"revisedAnswer":"","confidence":0.3,"handoffRequired":true}';
+    const draft = '{"answer":"Minimum setoran awal Akun Prime adalah IDR 9.999.999.","confidence":0.9,"handoffRequired":false}';
+    jest
+      .spyOn(p as any, "respond")
+      .mockResolvedValueOnce(draft)
+      .mockResolvedValueOnce(unlocatable)
+      .mockResolvedValueOnce(draft)
+      .mockResolvedValueOnce(unlocatable);
+
+    const result = await p.generateAnswer(input("modal awal akun prime apa saja"));
+
+    expect(result.answer).toMatch(/belum punya informasinya/i);
+  });
+});

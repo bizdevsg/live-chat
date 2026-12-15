@@ -4,7 +4,13 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `apps/api/src/ai/ai-answer-source.spec.ts`.
+- Memperbarui `apps/api/src/ai/ai-orchestrator.service.ts`.
 - Memperbarui `package.json`.
+- Memperbarui `packages/ai-core/src/customer-query-focus.spec.ts`.
+- Memperbarui `packages/ai-core/src/customer-query-focus.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.spec.ts`.
+- Memperbarui `packages/ai-core/src/providers/openai-provider.ts`.
 
 ## [0.31.4] - 2026-12-15
 ### Changed

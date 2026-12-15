@@ -179,6 +179,22 @@ function isProfitTargetInput(item: string): boolean {
   return /(?:persen|persentase|%|target|keuntungan|untung|profit|cuan|laba|return|hasil)/i.test(item);
 }
 
+/**
+ * Removes the sentences of `answer` that contain a claim the grounding reviewer rejected (same text,
+ * or the same figure). Returns how many were dropped so callers can tell "nothing identified" apart.
+ */
+export function dropUnsupportedSentences(answer: string, claims: string[]): { text: string; dropped: number } {
+  const normalizedClaims = claims.map((claim) => claim.trim().toLowerCase()).filter((claim) => claim.length >= 4);
+  const claimNumbers = new Set(claims.flatMap((claim) => extractNumbers(claim)));
+  const sentences = answer.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
+  const kept = sentences.filter((sentence) => {
+    const lower = sentence.toLowerCase();
+    if (normalizedClaims.some((claim) => lower.includes(claim))) return false;
+    return !extractNumbers(sentence).some((number) => claimNumbers.has(number));
+  });
+  return { text: kept.join(" ").trim(), dropped: sentences.length - kept.length };
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -1010,6 +1026,31 @@ export class OpenAiProvider implements AiProvider {
 
     if (rejected) {
       if (!revisionInstruction) return this.generateAnswer(input, `Hapus klaim yang tidak didukung: ${citedFabrications.join(", ")}`);
+      // Second rejection. Evidence exists, so "I have no information" is wrong: keep what is still
+      // supported. Drop only the sentences that carry a rejected claim; if none can be pinned down,
+      // never ship the draft as is.
+      const salvaged = dropUnsupportedSentences(draft.answer, citedFabrications);
+      if (salvaged.dropped > 0 && salvaged.text) {
+        return {
+          answer: salvaged.text,
+          confidence: Math.min(review.confidence ?? 0.5, 0.5),
+          intent: input.intent,
+          handoffRequired: false,
+          handoffReason: undefined,
+          sources,
+        };
+      }
+      // A guarantee/estimate question is policy, not a knowledge lookup: answer it as such.
+      if (profitGuarantee) {
+        return {
+          answer: profitGuaranteeAnswer(input.language),
+          confidence: 0.6,
+          intent: input.intent,
+          handoffRequired: false,
+          handoffReason: undefined,
+          sources,
+        };
+      }
       return {
         answer:
           noAnswerFallback(input.language, input.message),
