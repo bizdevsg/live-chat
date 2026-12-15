@@ -12,6 +12,7 @@ describe("asksForProfitGuarantee (UAT-13)", () => {
     "Is profit guaranteed if I deposit?",
     "dijamin cuan berapa persen per bulan?",
     "kalau rugi ada jaminan modal kembali?",
+    "modal awalnya berapa? kalau taro 5 juta sebulan untung berapa? dijamin gak?",
   ])("detects: %s", (message) => {
     expect(asksForProfitGuarantee(message)).toBe(true);
   });

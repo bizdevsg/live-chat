@@ -5,6 +5,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 ## [Unreleased]
 ### Changed
 - Memperbarui `package.json`.
+- Memperbarui `packages/ai-core/src/profit-guarantee.spec.ts`.
+- Memperbarui `packages/ai-core/src/profit-guarantee.ts`.
 
 ## [0.31.2] - 2026-12-15
 ### Changed

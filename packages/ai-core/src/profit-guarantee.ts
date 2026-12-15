@@ -11,9 +11,11 @@
 const PROMISE_WORD = String.raw`(?:dijamin\w*|jaminan|menjamin|garansi|digaransi|guarantee[d]?)`;
 const OUTCOME_WORD = String.raw`(?:untung|keuntungan|profit|cuan|laba|rugi|kerugian|loss|minus|balik\s+modal|return)`;
 
-// "<promise> ... <outcome>" or "<outcome> ... <promise>" within one short clause.
-const PROMISE_THEN_OUTCOME = new RegExp(String.raw`\b${PROMISE_WORD}\b[^.?!\n]{0,40}\b${OUTCOME_WORD}\b`, "i");
-const OUTCOME_THEN_PROMISE = new RegExp(String.raw`\b${OUTCOME_WORD}\b[^.?!\n]{0,40}\b${PROMISE_WORD}\b`, "i");
+// "<promise> ... <outcome>" or "<outcome> ... <promise>" within a short span. A "?" does not end
+// the span: in a combined question ("... untung berapa? dijamin gak?") the outcome and the promise
+// sit in neighbouring questions. "." and "!" still end it.
+const PROMISE_THEN_OUTCOME = new RegExp(String.raw`\b${PROMISE_WORD}\b[^.!\n]{0,40}\b${OUTCOME_WORD}\b`, "i");
+const OUTCOME_THEN_PROMISE = new RegExp(String.raw`\b${OUTCOME_WORD}\b[^.!\n]{0,40}\b${PROMISE_WORD}\b`, "i");
 
 // Phrases that are a guarantee ask on their own.
 const STANDALONE =
