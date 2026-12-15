@@ -3,7 +3,12 @@
 Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
+### Added
+- Menambahkan `apps/widget/src/lib/scroll.test.ts`.
+- Menambahkan `apps/widget/src/lib/scroll.ts`.
+
 ### Changed
+- Memperbarui `apps/widget/src/components/MessageList.tsx`.
 - Memperbarui `package.json`.
 
 ## [0.31.6] - 2026-12-15

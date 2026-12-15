@@ -4,6 +4,7 @@ import type { WidgetMessage } from "../hooks/use-conversation";
 import type { SiteConfig } from "../hooks/use-widget-session";
 import { RichText } from "../lib/rich-text";
 import { api } from "../lib/api";
+import { isNearBottom, pickScrollBehavior, shouldScrollToBottom } from "../lib/scroll";
 // Imported (not referenced from /public) so Vite fingerprints it — a background swap then ships
 // as a new hashed URL and browsers pick it up immediately instead of serving a stale cache.
 import bgWidget from "./conversation-bg.png";
@@ -245,29 +246,85 @@ export function MessageList({
   visitorToken: string;
   onResend?: (clientMessageId: string) => void;
 }) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // True while the reader is following the newest message; false once they scroll up to read.
+  const followingBottomRef = useRef(true);
+  // Our own scrolling fires scroll events too; ignore them briefly so an in-flight smooth scroll
+  // is not mistaken for the reader leaving the bottom.
+  const ignoreScrollUntilRef = useRef(0);
+  const firstScrollRef = useRef(true);
 
-  // Auto-scroll to the bottom whenever a message arrives or a typing/connecting indicator toggles.
+  function scrollToBottom(behavior: "auto" | "smooth") {
+    const el = scrollRef.current;
+    if (!el) return;
+    ignoreScrollUntilRef.current = performance.now() + (behavior === "smooth" ? 700 : 120);
+    // Scrolls THIS container only. scrollIntoView on a sentinel also scrolled every ancestor
+    // (including the overflow-hidden widget shell and the host page's iframe).
+    el.scrollTo({ top: el.scrollHeight, behavior });
+  }
+
+  function handleScroll() {
+    const el = scrollRef.current;
+    if (!el || performance.now() < ignoreScrollUntilRef.current) return;
+    followingBottomRef.current = isNearBottom(el);
+  }
+
+  // A message arrived or a typing/connecting indicator toggled. Wait for the browser to lay the new
+  // content out (requestAnimationFrame) before measuring, then follow it if the reader is at the bottom.
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageIsOwn = lastMessage?.senderType === "VISITOR" || lastMessage?.senderType === "CUSTOMER";
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, agentTyping, agentTypingName, aiTyping, agentConnecting]);
+    const el = scrollRef.current;
+    if (!el) return;
+    const frame = requestAnimationFrame(() => {
+      if (!shouldScrollToBottom({ followingBottom: followingBottomRef.current, lastMessageIsOwn })) return;
+      const initial = firstScrollRef.current;
+      firstScrollRef.current = false;
+      followingBottomRef.current = true;
+      scrollToBottom(pickScrollBehavior(el, { initial }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages.length, lastMessage?.id, lastMessageIsOwn, agentTyping, agentTypingName, aiTyping, agentConnecting]);
+
+  // Content can keep growing after the first render: a tall reply with lists, an image whose signed
+  // URL resolves late, the typing bubble disappearing. Follow every height change while at the bottom.
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (!followingBottomRef.current) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => scrollToBottom("auto"));
+    });
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
     <div
-      className="scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto bg-cover bg-center bg-no-repeat px-4 py-4"
+      ref={scrollRef}
+      onScroll={handleScroll}
+      className="scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-cover bg-center bg-no-repeat px-4 py-4"
       style={{
         backgroundColor: "#2e2e2e",
         backgroundImage: `linear-gradient(${WIDGET_SURFACE_OVERLAY}, ${WIDGET_SURFACE_OVERLAY}), url(${bgWidget})`,
       }}
     >
-      {messages.map((m) => (
-        <Bubble key={m.id} message={m} config={config} token={visitorToken} onResend={onResend} />
-      ))}
-      {/* Bottom-pinned live state: queue pill first, then whichever side is currently typing. */}
-      {agentConnecting && !agentReplyTimedOut && <ConnectingAgentBadge remainingSeconds={agentReplyRemainingSeconds} />}
-      {aiTyping && <TypingBubble name={config.aiName} senderType="AI" />}
-      {agentTyping && <TypingBubble name={agentTypingName?.trim() || "Agent"} senderType="AGENT" />}
-      <div ref={endRef} />
+      <div ref={contentRef} className="space-y-3">
+        {messages.map((m) => (
+          <Bubble key={m.id} message={m} config={config} token={visitorToken} onResend={onResend} />
+        ))}
+        {/* Bottom-pinned live state: queue pill first, then whichever side is currently typing. */}
+        {agentConnecting && !agentReplyTimedOut && <ConnectingAgentBadge remainingSeconds={agentReplyRemainingSeconds} />}
+        {aiTyping && <TypingBubble name={config.aiName} senderType="AI" />}
+        {agentTyping && <TypingBubble name={agentTypingName?.trim() || "Agent"} senderType="AGENT" />}
+        <div />
+      </div>
     </div>
   );
 }
