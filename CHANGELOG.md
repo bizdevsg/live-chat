@@ -4,6 +4,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `apps/api/src/ai/handoff-evaluator.service.spec.ts`.
+- Memperbarui `apps/api/src/ai/handoff-evaluator.service.ts`.
 - Memperbarui `package.json`.
 - Memperbarui `sdks/flutter/pubspec.yaml`.
 

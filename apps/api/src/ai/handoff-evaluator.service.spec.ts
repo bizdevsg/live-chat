@@ -61,6 +61,35 @@ describe("HandoffEvaluatorService", () => {
     expect(result).toBe(HandoffReason.ANGRY_CUSTOMER);
   });
 
+  describe("suspected fraud only for real incident reports", () => {
+    it("does not hand off general legitimacy questions or worries", () => {
+      for (const text of [
+        "solid gold resmi gak? takut penipuan",
+        "ini bodong gak?",
+        "scam ya?",
+        "aman gak?",
+        "takut ditipu",
+        "apakah ini penipuan?",
+        "bagaimana cara menghindari penipuan?",
+      ]) {
+        expect(evaluator.evaluate(text, classification())).toBeNull();
+      }
+    });
+
+    it("hands off real fraud reports", () => {
+      for (const text of [
+        "saya sudah ditipu 5 juta",
+        "saya kena penipuan",
+        "saya disuruh transfer ke rekening pribadi",
+        "diminta kirim OTP oleh orang yang mengaku CS",
+        "ada akun palsu mengatasnamakan Solid Gold",
+        "ada aplikasi fake solid gold",
+      ]) {
+        expect(evaluator.evaluate(text, classification())).toBe(HandoffReason.SUSPECTED_FRAUD);
+      }
+    });
+  });
+
   describe("withdrawal issue regression (bare \"lama\"/\"pending\" false positive)", () => {
     it("does not flag a plain duration question as a withdrawal issue", () => {
       const result = evaluator.evaluate("withdraw berapa lama?", classification({ intent: AiIntent.WITHDRAWAL }));
