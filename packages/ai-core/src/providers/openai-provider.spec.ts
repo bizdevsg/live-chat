@@ -1,5 +1,5 @@
 import { AiIntent } from "@solidchat/shared";
-import { OpenAiProvider, needsCalculationReview } from "./openai-provider";
+import { OpenAiProvider, dropUnsupportedSentences, needsCalculationReview } from "./openai-provider";
 
 describe("OpenAiProvider", () => {
   function createProvider() {
@@ -710,5 +710,49 @@ describe("grounding rejection with evidence never falls back to 'no information'
     const result = await p.generateAnswer(input("modal awal akun prime apa saja"));
 
     expect(result.answer).toMatch(/belum punya informasinya/i);
+  });
+});
+
+describe("dropUnsupportedSentences keeps grounded figures (regression: cut-off 'Namun, ...' reply)", () => {
+  const evidence = [{ content: "Minimum setoran awal Akun Prime adalah IDR 5.000.000." }];
+  const draft =
+    "Modal awal untuk akun Prime adalah Rp5.000.000. Namun, perlu diingat bahwa tidak ada jaminan keuntungan dan trading berisiko rugi.";
+
+  it("does not drop the grounded deposit sentence when the claim quotes it next to an invented figure", () => {
+    const result = dropUnsupportedSentences(draft, ["modal awal Rp5.000.000 dan untung 1 juta per bulan"], evidence);
+    expect(result.dropped).toBe(0);
+    expect(result.text).toContain("Rp5.000.000");
+    expect(result.text.startsWith("Modal awal")).toBe(true);
+  });
+
+  it("does not drop it when a compound claim mixes the grounded figure with an invented one (3 lot)", () => {
+    const result = dropUnsupportedSentences(draft, ["modal awal Rp5.000.000 dan komisi 3 lot"], evidence);
+    expect(result.text).toContain("Rp5.000.000");
+  });
+
+  it("drops a sentence that states a figure found nowhere in the evidence", () => {
+    const withInvented = `${draft} Keuntungan rata-rata 12% per bulan.`;
+    const result = dropUnsupportedSentences(withInvented, ["keuntungan 12% per bulan"], evidence);
+    expect(result.text).toContain("Rp5.000.000");
+    expect(result.text).not.toContain("12%");
+    expect(result.droppedSentences).toEqual(["Keuntungan rata-rata 12% per bulan."]);
+  });
+
+  it("drops a sentence naming a short, invented product", () => {
+    const result = dropUnsupportedSentences(`${draft} Kami juga punya akun syariah.`, ["akun syariah"], evidence);
+    expect(result.droppedSentences).toEqual(["Kami juga punya akun syariah."]);
+    expect(result.text).toContain("Rp5.000.000");
+  });
+
+  it("does not match a long compound claim as text", () => {
+    const longClaim = "modal awal untuk akun Prime adalah sebesar lima juta rupiah dan bisa untung";
+    const result = dropUnsupportedSentences(draft, [longClaim], evidence);
+    expect(result.dropped).toBe(0);
+  });
+
+  it("reports nothing dropped when no claim can be located", () => {
+    const result = dropUnsupportedSentences(draft, ["karangan lain sama sekali"], evidence);
+    expect(result.dropped).toBe(0);
+    expect(result.droppedSentences).toEqual([]);
   });
 });

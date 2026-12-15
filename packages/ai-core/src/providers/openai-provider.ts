@@ -183,16 +183,35 @@ function isProfitTargetInput(item: string): boolean {
  * Removes the sentences of `answer` that contain a claim the grounding reviewer rejected (same text,
  * or the same figure). Returns how many were dropped so callers can tell "nothing identified" apart.
  */
-export function dropUnsupportedSentences(answer: string, claims: string[]): { text: string; dropped: number } {
-  const normalizedClaims = claims.map((claim) => claim.trim().toLowerCase()).filter((claim) => claim.length >= 4);
-  const claimNumbers = new Set(claims.flatMap((claim) => extractNumbers(claim)));
+export function dropUnsupportedSentences(
+  answer: string,
+  claims: string[],
+  evidence: Pick<KnowledgeEvidence, "content">[] = [],
+): { text: string; dropped: number; droppedSentences: string[] } {
+  // A claim is often a compound quote ("modal awal Rp5.000.000 dan untung 1 juta per bulan"):
+  // one figure in it is wrong while another is real. Only a figure that appears NOWHERE in the
+  // evidence may condemn a sentence, so a grounded figure (the official minimum deposit) is never
+  // dropped just because the reviewer quoted it next to an invented one.
+  const evidenceNumbers = new Set(evidence.flatMap((item) => extractNumbers(item.content)));
+  const unsupportedNumbers = new Set(
+    claims.flatMap((claim) => extractNumbers(claim)).filter((number) => !evidenceNumbers.has(number)),
+  );
+  // Text matching is only safe for short, specific, digit-free claims (a product or feature name);
+  // a long compound quote would otherwise match, and remove, a perfectly good sentence.
+  const textClaims = claims
+    .map((claim) => claim.trim().toLowerCase())
+    .filter((claim) => claim.length >= 4 && claim.length <= 40 && !/\d/.test(claim));
   const sentences = answer.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
-  const kept = sentences.filter((sentence) => {
+  const kept: string[] = [];
+  const droppedSentences: string[] = [];
+  for (const sentence of sentences) {
     const lower = sentence.toLowerCase();
-    if (normalizedClaims.some((claim) => lower.includes(claim))) return false;
-    return !extractNumbers(sentence).some((number) => claimNumbers.has(number));
-  });
-  return { text: kept.join(" ").trim(), dropped: sentences.length - kept.length };
+    const condemned =
+      textClaims.some((claim) => lower.includes(claim)) ||
+      extractNumbers(sentence).some((number) => unsupportedNumbers.has(number));
+    (condemned ? droppedSentences : kept).push(sentence);
+  }
+  return { text: kept.join(" ").trim(), dropped: droppedSentences.length, droppedSentences };
 }
 
 function escapeRegExp(value: string) {
@@ -1029,7 +1048,13 @@ export class OpenAiProvider implements AiProvider {
       // Second rejection. Evidence exists, so "I have no information" is wrong: keep what is still
       // supported. Drop only the sentences that carry a rejected claim; if none can be pinned down,
       // never ship the draft as is.
-      const salvaged = dropUnsupportedSentences(draft.answer, citedFabrications);
+      const salvaged = dropUnsupportedSentences(draft.answer, citedFabrications, input.evidence);
+      // Visible in `docker compose logs api`: what the draft said, which claims condemned it, and
+      // exactly which sentences were removed, so a "cut-off" reply can be traced to this step.
+      console.log(
+        `[OpenAiProvider] salvage after second rejection message="${input.message}" claims=${JSON.stringify(citedFabrications)} ` +
+          `before="${draft.answer}" after="${salvaged.text}" droppedSentences=${JSON.stringify(salvaged.droppedSentences)}`,
+      );
       if (salvaged.dropped > 0 && salvaged.text) {
         return {
           answer: salvaged.text,
