@@ -4,6 +4,10 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `package.json`.
+
+## [0.31.2] - 2026-12-15
+### Changed
 - Memperbarui `apps/api/src/ai/handoff-evaluator.service.spec.ts`.
 - Memperbarui `apps/api/src/ai/handoff-evaluator.service.ts`.
 - Memperbarui `package.json`.
@@ -1841,7 +1845,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.1...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.2...HEAD
+[0.31.2]: https://github.com/bizdevsg/live-chat/compare/v0.31.1...v0.31.2
 [0.31.1]: https://github.com/bizdevsg/live-chat/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/bizdevsg/live-chat/compare/v0.30.6...v0.31.0
 [0.30.6]: https://github.com/bizdevsg/live-chat/compare/v0.30.5...v0.30.6
