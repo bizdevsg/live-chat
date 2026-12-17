@@ -4,6 +4,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `.env.example`.
+- Memperbarui `docker-compose.yml`.
 - Memperbarui `package.json`.
 
 ## [0.31.10] - 2026-12-15
