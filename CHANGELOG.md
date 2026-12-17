@@ -4,6 +4,10 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 
 ## [Unreleased]
 ### Changed
+- Memperbarui `package.json`.
+
+## [0.31.11] - 2026-12-17
+### Changed
 - Memperbarui `.env.example`.
 - Memperbarui `docker-compose.yml`.
 - Memperbarui `package.json`.
@@ -1911,7 +1915,8 @@ Semua perubahan penting pada proyek ini akan didokumentasikan di file ini.
 - Memperbarui `apps/dashboard/src/app/(dashboard)/knowledge/page.tsx`.
 - Memperbarui `package.json`.
 
-[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.10...HEAD
+[Unreleased]: https://github.com/bizdevsg/live-chat/compare/v0.31.11...HEAD
+[0.31.11]: https://github.com/bizdevsg/live-chat/compare/v0.31.10...v0.31.11
 [0.31.10]: https://github.com/bizdevsg/live-chat/compare/v0.31.9...v0.31.10
 [0.31.9]: https://github.com/bizdevsg/live-chat/compare/v0.31.8...v0.31.9
 [0.31.8]: https://github.com/bizdevsg/live-chat/compare/v0.31.7...v0.31.8
